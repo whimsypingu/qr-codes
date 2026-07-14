@@ -1,22 +1,5 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include <stdint.h>
-#include <time.h>
-#include <string.h>
-
+#include "canvas.h"
 #include "encode.h"
-
-#define SIZE 25
-#define BLACK 1
-#define WHITE 0
-
-
-typedef struct {
-    uint8_t canvas[SIZE][SIZE];
-    bool reserved[SIZE][SIZE];
-} QR;
-
 
 void position_square(QR *qr, int start_row, int start_col) {
     for (int r = -1; r <= 7; r++) {
@@ -60,8 +43,8 @@ void timing_strips(QR *qr) {
     }
 }
 
-int main() {
 
+QR build() {
     QR qr = { .canvas = {WHITE}, .reserved = {false} };
 
     position_square(&qr, 0, 0); //top left
@@ -72,10 +55,15 @@ int main() {
 
     timing_strips(&qr);
 
+    return qr;
+}
+
+
+void print_qr(const QR *qr) {
     printf("--- canvas ---\n");
     for (int y = 0; y < SIZE; y++) {
         for (int x = 0; x < SIZE; x++) {
-            if (qr.canvas[y][x] == WHITE) {
+            if (qr->canvas[y][x] == WHITE) {
                 printf("██");
             } else {
                 printf("  ");
@@ -87,7 +75,7 @@ int main() {
     printf("--- reserved ---\n");
     for (int y = 0; y < SIZE; y++) {
         for (int x = 0; x < SIZE; x++) {
-            if (qr.reserved[y][x] == false) {
+            if (qr->reserved[y][x] == false) {
                 printf("██");
             } else {
                 printf("  ");
@@ -95,10 +83,5 @@ int main() {
         }
         printf("\n");
     }
-
-    const char *message = "hello world";
-    Bitstream stream = encode(message);
-    print_bitstream(&stream);
-
-    return 0;
 }
+

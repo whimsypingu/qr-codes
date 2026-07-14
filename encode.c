@@ -43,13 +43,11 @@ void print_bitstream(const Bitstream *stream) {
     printf("Total bits:  %d bits\n", stream->bit_count);
     printf("Total bytes: %d bytes\n", total_bytes);
 
-    // 2. Print Binary representation (grouped by bytes)
     printf("Binary representation:\n  ");
     for (int i = 0; i < total_bytes; i++) {
-        // Extract and print each bit of the current byte from left (MSB) to right (LSB)
         for (int bit = 7; bit >= 0; bit--) {
             printf("%d", (stream->data[i] >> bit) & 1);
         }
-        printf(" "); // Space separator between bytes
+        printf(" ");
     }
 }
