@@ -1,6 +1,6 @@
 #include "encode.h"
 
-void append_bits(Bitstream *stream, uint32_t value, int32_t num_bits) {
+void append_bits(Bitstream *stream, uint32_t value, int num_bits) {
     for (int i = num_bits - 1; i >= 0; i--) {
         int bit = (value >> i) & 1;
 
@@ -33,6 +33,17 @@ Bitstream encode(const char *text) {
     append_bits(&stream, 0x00, 4);
 
     return stream;
+}
+
+uint8_t read_bit(const Bitstream *stream, int bit_index) {
+    if (bit_index < 0 || bit_index >= stream->bit_count) {
+        return 0;
+    }
+
+    int byte_index = bit_index / 8;
+    int sub_bit_index = 7 - (bit_index % 8);
+
+    return (stream->data[byte_index] >> sub_bit_index) & 1;
 }
 
 

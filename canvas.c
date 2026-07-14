@@ -48,7 +48,7 @@ void timing_strips(QR *qr) {
 
 //actual data
 void fill(QR *qr, Bitstream *stream) {
-    int counter = 0;
+    int bit_index = 0;
 
     bool moving_up = true;
     for (int col = SIZE - 1; col > 0; col -= 2) {
@@ -67,8 +67,8 @@ void fill(QR *qr, Bitstream *stream) {
 
                 if (!qr->reserved[r][c]) {
                     qr->reserved[r][c] = true;
-                    qr->canvas[r][c] = counter % 2;
-                    counter++;
+                    qr->canvas[r][c] = read_bit(stream, bit_index);
+                    bit_index++;
                 }
             }
         }
@@ -90,7 +90,7 @@ QR build() {
 
     timing_strips(&qr);
 
-    Bitstream stream = { .data = {0}, .bit_count = 0 };
+    Bitstream stream = encode("hello world");
     fill(&qr, &stream);
 
     return qr;
