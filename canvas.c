@@ -56,7 +56,7 @@ void fill(QR *qr, Bitstream *stream) {
         if (col == 6) {
             col--;
         }
-        
+
         int row_start = moving_up ? (SIZE - 1) : 0;
         int row_end = moving_up ? -1 : SIZE;
         int row_step = moving_up ? -1 : 1;
@@ -75,46 +75,6 @@ void fill(QR *qr, Bitstream *stream) {
 
         moving_up = !moving_up;
     }
-
-
-    // int x = SIZE - 1;
-    // int y = SIZE - 1;
-
-    // bool up = true;
-    // bool left = true;
-
-    // int counter = 0;
-
-    // //state machine to calculate zigzag pattern
-    // while (x >= 0) {
-
-    //     if (!qr->reserved[y][x]) {
-    //         qr->canvas[y][x] = 1;
-    //         counter++;
-    //     }
-
-    //     if (left) {
-    //         //move left within a 2 column section
-    //         x--;
-    //         left = false;
-    //     } else {
-    //         if ((up && y == 0) || (!up && y >= SIZE - 1)) {
-    //             //vertical boundary
-    //             x--;
-    //             left = true;
-    //             up = !up;
-    //         } else {
-    //             //diagonal movement
-    //             if (up) {
-    //                 y--;
-    //             } else {
-    //                 y++;
-    //             }
-    //             x++;
-    //             left = true;
-    //         }
-    //     } 
-    // }
 }
 
 
