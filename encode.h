@@ -15,5 +15,6 @@ typedef struct {
 
 void append_bits(Bitstream *stream, uint32_t value, int32_t num_bits);
 Bitstream encode(const char *text);
+void print_bitstream(const Bitstream *stream);
 
 #endif

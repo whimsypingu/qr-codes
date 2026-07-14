@@ -5,6 +5,8 @@
 #include <time.h>
 #include <string.h>
 
+#include "encode.h"
+
 #define SIZE 25
 #define BLACK 1
 #define WHITE 0
@@ -93,6 +95,10 @@ int main() {
         }
         printf("\n");
     }
+
+    const char *message = "hello world";
+    Bitstream stream = encode(message);
+    print_bitstream(&stream);
 
     return 0;
 }
