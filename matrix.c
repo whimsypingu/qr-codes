@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <time.h>
 #include <string.h>
 
@@ -10,7 +11,7 @@
 
 
 typedef struct {
-    unsigned char canvas[SIZE][SIZE];
+    uint8_t canvas[SIZE][SIZE];
     bool reserved[SIZE][SIZE];
 } QR;
 
