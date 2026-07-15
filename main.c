@@ -26,6 +26,8 @@ int main(int argc, char *argv[]) {
     //encode into bitstream
     QR *qr = generate_qr(version, text);
     print_canvas(qr);
+    printf("\n");
+    print_reserved(qr);
 
     return 0;
 }

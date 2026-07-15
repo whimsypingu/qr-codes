@@ -24,5 +24,6 @@ uint8_t get_pixel(const QR *qr, int r, int c);
 void set_reserved(QR *qr, int r, int c, bool val);
 bool is_reserved(const QR *qr, int r, int c);
 void print_canvas(const QR *qr);
+void print_reserved(const QR *qr);
 
 #endif

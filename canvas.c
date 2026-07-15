@@ -107,6 +107,31 @@ void timing_strips(QR *qr) {
     }
 }
 
+void format_strips(QR *qr) {
+    for (int i = 0; i <= 8; i++) {
+        set_reserved(qr, 8, i, true); //top left format areas
+        set_reserved(qr, i, 8, true);
+    }
+
+    for (int i = qr->size - 8; i < qr->size; i++) {
+        set_reserved(qr, 8, i, true); //top right format area
+        set_reserved(qr, i, 8, true); //bottom left format area
+    }
+}
+
+void version_areas(QR *qr) {
+    if (qr->version < 7) {
+        return;
+    }
+
+    for (int r = 0; r < 6; r++) {
+        for (int c = qr->size - 11; c < qr->size - 8; c++) {
+            set_reserved(qr, r, c, true); //top right block
+            set_reserved(qr, c, r, true); //bottom left block
+        }
+    }
+}
+
 
 //actual data
 void fill(QR *qr, Bitstream *stream) {
@@ -164,6 +189,8 @@ QR* generate_qr(const int version, const char *text) {
     set_alignment_squares(qr);
 
     timing_strips(qr);
+    format_strips(qr); //reserve areas for now, no placement
+    version_areas(qr);
 
     //populate with data
     Bitstream stream = encode(version, text);
@@ -215,5 +242,13 @@ void print_canvas(const QR *qr) {
         }
         printf("\n");
     }
-    fflush(stdout);
+}
+
+void print_reserved(const QR *qr) {
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            printf(!is_reserved(qr, r, c) ? "██" : "  ");
+        }
+        printf("\n");
+    }
 }
