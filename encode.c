@@ -5,9 +5,20 @@
 
 
 /*----------------------------------------------------
+* LOOKUP TABLES
+*----------------------------------------------------*/
+
+//https://www.thonky.com/qr-code-tutorial/error-correction-table
+static const RS_Block_Info RS_BLOCK_TABLE[] = {
+    { 4, 'H', 16, 4, 9, 0, 0 },
+    { 7, 'H', 26, 4, 13, 1, 14 }
+};
+
+/*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
+static const RS_Block_Info* get_block_info(int version, char ec_level);
 
 
 /*====================================================
@@ -27,6 +38,7 @@ Bitstream encode(const int version, const char *text) {
     append_bits(&stream, 0x04, 4);
 
     //text length information
+    //https://www.thonky.com/qr-code-tutorial/data-encoding
     int text_len = strlen(text);
     if (version <= 9) {
         append_bits(&stream, text_len, 8);
@@ -39,8 +51,22 @@ Bitstream encode(const int version, const char *text) {
         append_bits(&stream, (unsigned char)text[i], 8);
     }
 
-    //padding
+    //terminator
     append_bits(&stream, 0x00, 4);
+
+    //calculate total capacity target
+    const RS_Block_Info *block_info = get_block_info(version, 'H');
+
+    int total_required_bytes = (block_info->g1_blocks * block_info->g1_data_bytes) + (block_info->g2_blocks * block_info->g2_data_bytes);
+    int padding_bytes = 0; //even for 0xEC, odd for 0x11
+    while (stream.bit_count < total_required_bytes * 8) {
+        if (padding_bytes++ % 2 == 0) {
+            append_bits(&stream, 0xEC, 8);
+        } else {
+            append_bits(&stream, 0x11, 8);
+        }
+    }
+    printf("%d padding bytes added\n", padding_bytes);
 
     return stream;
 }
@@ -107,4 +133,21 @@ static void append_bits(Bitstream *stream, uint32_t value, int num_bits) {
         stream->bit_count++;
     }
 }
+
+/**
+ * @brief Get the block info given version and error correction level.
+ */
+static const RS_Block_Info* get_block_info(int version, char ec_level) {
+    int table_len = sizeof(RS_BLOCK_TABLE) / sizeof(RS_BLOCK_TABLE[0]);
+
+    for (int i = 0; i < table_len; i++) {
+        if (RS_BLOCK_TABLE[i].version == version && RS_BLOCK_TABLE[i].ec_level == ec_level) {
+            return &RS_BLOCK_TABLE[i];
+        }
+    }
+
+    printf("Couldn't find block info for version %d and error correction level %c.\n", version, ec_level);
+    return NULL; //incomplete table entries
+}
+
 

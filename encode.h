@@ -8,6 +8,16 @@
 #define MAX_BYTES 256
 
 typedef struct {
+    int version;
+    char ec_level;
+    uint8_t ec_codewords;
+    uint8_t g1_blocks;
+    uint8_t g1_data_bytes;
+    uint8_t g2_blocks;
+    uint8_t g2_data_bytes;
+} RS_Block_Info;
+
+typedef struct {
     uint8_t data[MAX_BYTES];
     int32_t bit_count;
 } Bitstream;
