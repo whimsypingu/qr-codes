@@ -338,6 +338,11 @@ static void fill(QR *qr, Bitstream *stream) {
                 int c = col - i;
 
                 if (!is_reserved(qr, r, c)) {
+                    //temp
+                    if (bit_index < stream->bit_count) {
+                        set_reserved(qr, r, c, true); //temp
+                    }
+
                     set_pixel(qr, r, c, read_bit(stream, bit_index++));
                 }
             }
