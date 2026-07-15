@@ -5,16 +5,24 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SIZE 25
 #define WHITE 0
 #define BLACK 1
 
 typedef struct {
-    uint8_t canvas[SIZE][SIZE];
-    bool reserved[SIZE][SIZE];
+    int version;
+    int size;
+    uint8_t *canvas;
+    bool *reserved;
 } QR;
 
-QR build();
-void print_qr(const QR *qr);
+QR* generate_qr(int version, const char *text);
+void free_qr(QR *qr);
+
+//helper functions
+void set_pixel(QR *qr, int r, int c, uint8_t color);
+uint8_t get_pixel(const QR *qr, int r, int c);
+void set_reserved(QR *qr, int r, int c, bool val);
+bool is_reserved(const QR *qr, int r, int c);
+void print_canvas(const QR *qr);
 
 #endif
