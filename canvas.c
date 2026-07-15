@@ -1,11 +1,177 @@
+/*----------------------------------------------------
+* INCLUDES
+*----------------------------------------------------*/
 #include <stdlib.h>
 #include <math.h>
 #include "canvas.h"
 #include "encode.h"
 
 
-//required sections
-void position_square(QR *qr, int start_row, int start_col) {
+/*----------------------------------------------------
+* PRIVATE FUNCTION PROTOTYPES
+*----------------------------------------------------*/
+static void position_square(QR *qr, int start_row, int start_col);
+static void set_position_squares(QR *qr);
+static void alignment_square(QR *qr, int start_row, int start_col);
+static void set_alignment_squares(QR *qr);
+
+static void timing_strips(QR *qr);
+static void format_strips(QR *qr);
+static void version_areas(QR *qr);
+static void fill(QR *qr, Bitstream *stream);
+
+
+/*====================================================
+* PUBLIC FUNCTIONS
+*====================================================*/
+
+/**
+ * @brief Generates a QR.
+ * @param version   Version number
+ * @param text      Pointer to text to encode
+ * @retval Pointer to generated QR
+ */
+QR* generate_qr(const int version, const char *text) {
+    QR *qr = malloc(sizeof(QR));
+    if (!qr) return NULL;
+
+    //calculate size dynamically
+    qr->version = version;
+    int s = 21 + (version - 1) * 4;
+    qr->size = s;
+
+    int total_pixels = s * s;
+    
+    //allocate flat arrays
+    qr->canvas = calloc(total_pixels, sizeof(uint8_t));
+    qr->reserved = calloc(total_pixels, sizeof(bool));
+
+    if (!qr->canvas || !qr->reserved) {
+        free_qr(qr); //clean up
+        return NULL;
+    }
+
+    //build out initial functional elements
+    set_position_squares(qr);
+    set_alignment_squares(qr);
+
+    timing_strips(qr);
+    format_strips(qr); //reserve areas for now, no placement
+    version_areas(qr);
+
+    //populate with data
+    Bitstream stream = encode(version, text);
+    fill(qr, &stream);
+
+    return qr;
+}
+
+/**
+ * @brief Frees memory.
+ * @param qr Pointer to QR
+ * @retval None
+ */
+void free_qr(QR *qr) {
+    if (qr) {
+        free(qr->canvas);
+        free(qr->reserved);
+        free(qr);
+    }
+}
+
+/**
+ * @brief Sets a pixel in the canvas.
+ * @param qr    Pointer to QR
+ * @param r     Row
+ * @param c     Column
+ * @param color Black/white
+ * @retval None
+ */
+void set_pixel(QR *qr, int r, int c, uint8_t color) {
+    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
+        qr->canvas[r * qr->size + c] = color;
+    }
+}
+
+/**
+ * @brief Gets the pixel value at the canvas.
+ * @param qr    Pointer to QR
+ * @param r     Row
+ * @param c     Column
+ * @retval Black/white
+ */
+uint8_t get_pixel(const QR *qr, int r, int c) {
+    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
+        return qr->canvas[r * qr->size + c];
+    }
+    return WHITE;
+}
+
+/**
+ * @brief Sets a reserved spot.
+ * @param qr    Pointer to QR
+ * @param r     Row
+ * @param c     Column
+ * @param val   True/false
+ * @retval None
+ */
+void set_reserved(QR *qr, int r, int c, bool val) {
+    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
+        qr->reserved[r * qr->size + c] = val;
+    }
+}
+
+/**
+ * @brief Checks if spot is reserved.
+ * @param qr    Pointer to QR
+ * @param r     Row
+ * @param c     Column
+ * @retval True/false
+ */
+bool is_reserved(const QR *qr, int r, int c) {
+    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
+        return qr->reserved[r * qr->size + c];
+    }
+    return false;
+}
+
+/**
+ * @brief Print canvas matrix.
+ * @param qr    Pointer to QR
+ * @retval None
+ */
+void print_canvas(const QR *qr) {
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            printf(get_pixel(qr, r, c) == WHITE ? "██" : "  ");
+        }
+        printf("\n");
+    }
+}
+
+/**
+ * @brief Print reserved matrix.
+ * @param qr    Pointer to QR
+ * @retval None
+ */
+void print_reserved(const QR *qr) {
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            printf(!is_reserved(qr, r, c) ? "██" : "  ");
+        }
+        printf("\n");
+    }
+}
+
+
+/*====================================================
+* PRIVATE FUNCTIONS
+*====================================================*/
+
+/**
+ * @brief Puts a 7x7 position square using the top left corner as the starting point. Includes 9x9 padding space. Marks reserved.
+ */
+static void position_square(QR *qr, int start_row, int start_col) {
     for (int r = -1; r <= 7; r++) {
         for (int c = -1; c <= 7; c++) {
 
@@ -24,13 +190,19 @@ void position_square(QR *qr, int start_row, int start_col) {
     }
 }
 
-void set_position_squares(QR *qr) {
+/**
+ * @brief Sets all 3 position squares in the appropriate positions.
+ */
+static void set_position_squares(QR *qr) {
     position_square(qr, 0, 0);              //top left
     position_square(qr, 0, qr->size - 7);   //top right
     position_square(qr, qr->size - 7, 0);   //bottom left
 }
 
-void alignment_square(QR *qr, int start_row, int start_col) {
+/**
+ * @brief Puts a 5x5 alignment square using the center pixel as the starting point. Checks for reservation collision. Marks reserved.
+ */
+static void alignment_square(QR *qr, int start_row, int start_col) {
     //reserved check
     for (int r = -2; r <= 2; r++) {
         for (int c = -2; c <= 2; c++) {
@@ -57,7 +229,10 @@ void alignment_square(QR *qr, int start_row, int start_col) {
     }
 }
 
-void set_alignment_squares(QR *qr) {
+/**
+ * @brief Places all alignment squares based on QR version.
+ */
+static void set_alignment_squares(QR *qr) {
     //https://dev.to/maxart2501/let-s-develop-a-qr-code-generator-part-viii-different-sizes-1e0e
     if (qr->version == 1) {
         return;
@@ -96,7 +271,10 @@ void set_alignment_squares(QR *qr) {
     }
 }
 
-void timing_strips(QR *qr) {
+/**
+ * @brief Draws timing strips. Marks reserved.
+ */
+static void timing_strips(QR *qr) {
     for (int i = 8; i < qr->size - 8; i++) {
         if (i % 2 == 0) {
             set_pixel(qr, i, 6, BLACK);
@@ -107,7 +285,10 @@ void timing_strips(QR *qr) {
     }
 }
 
-void format_strips(QR *qr) {
+/**
+ * @brief Reserves format strips.
+ */
+static void format_strips(QR *qr) {
     for (int i = 0; i <= 8; i++) {
         set_reserved(qr, 8, i, true); //top left format areas
         set_reserved(qr, i, 8, true);
@@ -119,7 +300,10 @@ void format_strips(QR *qr) {
     }
 }
 
-void version_areas(QR *qr) {
+/**
+ * @brief Reserves version areas if applicable.
+ */
+static void version_areas(QR *qr) {
     if (qr->version < 7) {
         return;
     }
@@ -132,9 +316,10 @@ void version_areas(QR *qr) {
     }
 }
 
-
-//actual data
-void fill(QR *qr, Bitstream *stream) {
+/**
+ * @brief Fills in non-reserved area of the canvas with a given Bitstream.
+ */
+static void fill(QR *qr, Bitstream *stream) {
     int bit_index = 0;
 
     bool moving_up = true;
@@ -162,93 +347,3 @@ void fill(QR *qr, Bitstream *stream) {
     }
 }
 
-
-//prepare a qr
-QR* generate_qr(const int version, const char *text) {
-    QR *qr = malloc(sizeof(QR));
-    if (!qr) return NULL;
-
-    //calculate size dynamically
-    qr->version = version;
-    int s = 21 + (version - 1) * 4;
-    qr->size = s;
-
-    int total_pixels = s * s;
-    
-    //allocate flat arrays
-    qr->canvas = calloc(total_pixels, sizeof(uint8_t));
-    qr->reserved = calloc(total_pixels, sizeof(bool));
-
-    if (!qr->canvas || !qr->reserved) {
-        free_qr(qr); //clean up
-        return NULL;
-    }
-
-    //build out initial functional elements
-    set_position_squares(qr);
-    set_alignment_squares(qr);
-
-    timing_strips(qr);
-    format_strips(qr); //reserve areas for now, no placement
-    version_areas(qr);
-
-    //populate with data
-    Bitstream stream = encode(version, text);
-    fill(qr, &stream);
-
-    return qr;
-}
-
-void free_qr(QR *qr) {
-    if (qr) {
-        free(qr->canvas);
-        free(qr->reserved);
-        free(qr);
-    }
-}
-
-
-//helper functions
-void set_pixel(QR *qr, int r, int c, uint8_t color) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        qr->canvas[r * qr->size + c] = color;
-    }
-}
-
-uint8_t get_pixel(const QR *qr, int r, int c) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        return qr->canvas[r * qr->size + c];
-    }
-    return WHITE;
-}
-
-void set_reserved(QR *qr, int r, int c, bool val) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        qr->reserved[r * qr->size + c] = val;
-    }
-}
-
-bool is_reserved(const QR *qr, int r, int c) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        return qr->reserved[r * qr->size + c];
-    }
-    return false;
-}
-
-void print_canvas(const QR *qr) {
-    for (int r = 0; r < qr->size; r++) {
-        for (int c = 0; c < qr->size; c++) {
-            printf(get_pixel(qr, r, c) == WHITE ? "██" : "  ");
-        }
-        printf("\n");
-    }
-}
-
-void print_reserved(const QR *qr) {
-    for (int r = 0; r < qr->size; r++) {
-        for (int c = 0; c < qr->size; c++) {
-            printf(!is_reserved(qr, r, c) ? "██" : "  ");
-        }
-        printf("\n");
-    }
-}
