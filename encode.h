@@ -18,6 +18,13 @@ typedef struct {
 } RS_Block_Info;
 
 typedef struct {
+    uint8_t data[128];
+    uint8_t ec[32];
+    uint8_t data_len;
+    uint8_t ec_len;
+} RS_Block;
+
+typedef struct {
     uint8_t data[MAX_BYTES];
     int32_t bit_count;
 } Bitstream;

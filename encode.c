@@ -2,6 +2,7 @@
 * INCLUDES
 *----------------------------------------------------*/
 #include "encode.h"
+#include <stdlib.h>
 
 
 /*----------------------------------------------------
@@ -20,6 +21,7 @@ static const RS_Block_Info RS_BLOCK_TABLE[] = {
 *----------------------------------------------------*/
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
 static const RS_Block_Info* get_block_info(int version, char ec_level);
+static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
 
 
 /*====================================================
@@ -56,9 +58,9 @@ Bitstream encode(const int version, const char *text) {
     append_bits(&stream, 0x00, 4);
 
     //calculate total capacity target
-    const RS_Block_Info *block_info = get_block_info(version, 'H');
+    const RS_Block_Info *info = get_block_info(version, 'H');
 
-    int total_required_bytes = (block_info->g1_blocks * block_info->g1_data_bytes) + (block_info->g2_blocks * block_info->g2_data_bytes);
+    int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
     int padding_bytes = 0; //even for 0xEC, odd for 0x11
     while (stream.bit_count < total_required_bytes * 8) {
         if (padding_bytes++ % 2 == 0) {
@@ -68,6 +70,19 @@ Bitstream encode(const int version, const char *text) {
         }
     }
     printf("%d padding bytes added\n", padding_bytes);
+
+    //partition
+    RS_Block *blocks = partition_blocks(&stream, info);
+
+    for (int b = 0; b < 5; b++) {
+        printf("\n--- block %d (data size: %d, ec target size: %d) ---\n", b+1, blocks[b].data_len, blocks[b].ec_len);
+
+        printf("  Data (Hex): ");
+        for (int i = 0; i < blocks[b].data_len; i++) {
+            printf("%02X ", blocks[b].data[i]);
+        }
+        printf("\n");
+    }
 
     return stream;
 }
@@ -151,4 +166,48 @@ static const RS_Block_Info* get_block_info(int version, char ec_level) {
     return NULL; //incomplete table entries
 }
 
+/**
+ * @brief Partitions a flat bitstream into structured blocks.
+ * @param stream    Fully padded bitstream
+ * @param info      Lookup table details for version and level
+ * @retval Array of RS_Blocks. Must call free() on the returned pointer
+ */
+static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info) {
+    int total_blocks = info->g1_blocks + info->g2_blocks;
+    
+    //allocate output blocks
+    RS_Block *blocks = (RS_Block*)malloc(total_blocks * sizeof(RS_Block));
+    if (!blocks) {
+        return NULL; //no memory
+    }
 
+    memset(blocks, 0, total_blocks * sizeof(RS_Block));
+
+    //populate blocks
+    int stream_byte_index = 0;
+    int block_index = 0;
+
+    //group 1
+    for (int i = 0; i < info->g1_blocks; i++) {
+        blocks[block_index].data_len = info->g1_data_bytes;
+        blocks[block_index].ec_len = info->ec_codewords;
+
+        for (int j = 0; j < info->g1_data_bytes; j++) {
+            blocks[block_index].data[j] = stream->data[stream_byte_index++];
+        }
+        block_index++;
+    }
+
+    //group 2
+    for (int i = 0; i < info->g2_blocks; i++) {
+        blocks[block_index].data_len = info->g2_data_bytes;
+        blocks[block_index].ec_len = info->ec_codewords;
+
+        for (int j = 0; j < info->g2_data_bytes; j++) {
+            blocks[block_index].data[j] = stream->data[stream_byte_index++];
+        }
+        block_index++;
+    }
+
+    return blocks;
+}
