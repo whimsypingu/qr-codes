@@ -15,6 +15,9 @@ static const RS_Block_Info RS_BLOCK_TABLE[] = {
     { 7, 'H', 26, 4, 13, 1, 14 }
 };
 
+static uint8_t GF_EXP[256];
+static uint8_t GF_LOG[256];
+
 
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
@@ -22,6 +25,24 @@ static const RS_Block_Info RS_BLOCK_TABLE[] = {
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
 static const RS_Block_Info* get_block_info(int version, char ec_level);
 static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
+
+static void generate_block_ec(RS_Block *block);
+
+static void init_gf_tables();
+static uint8_t gf_mul(uint8_t a, uint8_t b);
+static uint8_t* calculate_generator_polynomial(int ec_len) {
+    uint8_t* g = malloc((ec_len + 1) * sizeof(uint8_t));
+
+    // memset(g, 0, sizeof())
+
+    // for (int i = 0; i < ec_len; i++) {
+    //     uint8_t alpha_power = GF_EXP[i];
+
+    //     for (int j = i; j >= 0; j--) {
+    //         uint8_t term2 = gf_mul(g[j], alpha_power);
+    //     }
+    // }
+}
 
 
 /*====================================================
@@ -69,19 +90,24 @@ Bitstream encode(const int version, const char *text) {
             append_bits(&stream, 0x11, 8);
         }
     }
-    printf("%d padding bytes added\n", padding_bytes);
+    
+    //printf("%d padding bytes added\n", padding_bytes); //debug
 
     //partition
     RS_Block *blocks = partition_blocks(&stream, info);
 
-    for (int b = 0; b < 5; b++) {
-        printf("\n--- block %d (data size: %d, ec target size: %d) ---\n", b+1, blocks[b].data_len, blocks[b].ec_len);
+    // for (int b = 0; b < 5; b++) { //debug
+    //     printf("\n--- block %d (data size: %d, ec target size: %d) ---\n Data (Hex): ", b+1, blocks[b].data_len, blocks[b].ec_len);
+    //     for (int i = 0; i < blocks[b].data_len; i++) {
+    //         printf("%02X ", blocks[b].data[i]);
+    //     }
+    //     printf("\n");
+    // }
 
-        printf("  Data (Hex): ");
-        for (int i = 0; i < blocks[b].data_len; i++) {
-            printf("%02X ", blocks[b].data[i]);
-        }
-        printf("\n");
+    //math
+    init_gf_tables();
+    for (int i = 0; i < 256; i++) {
+        printf("%d\t%d\t%d\t%d\n", i, GF_EXP[i], i, GF_LOG[i]);
     }
 
     return stream;
@@ -210,4 +236,37 @@ static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *
     }
 
     return blocks;
+}
+
+/**
+ * @brief Generates and writes the Reed-Solomon error correction bytes directly into a block's internal ec buffer.
+ * @param block Pointer to the RS_Block to process
+ * @retval None
+ */
+static void generate_block_ec(RS_Block *block) {
+
+}
+
+
+void init_gf_tables() {
+    int val = 1;
+    for (int i = 0; i < 255; i++) {
+        GF_EXP[i] = val;
+        GF_LOG[val] = i;
+
+        val <<= 1; //shift one to multiply by 2
+        if (val & 0x100) {
+            val ^= 0x11D; //check for overflow past 8 bits and XOR with primitive polynomial 0b100011101
+        }
+    }
+
+    GF_EXP[255] = GF_EXP[0]; //wrap around back to 1 but prevent overwriting GF_LOG[1] = 0 into GF_LOG[1] to 255 to keep math faster
+    GF_LOG[0] = 0; //log 0 is undefined but set to 0
+}
+
+
+
+static uint8_t gf_mul(uint8_t a, uint8_t b) {
+    if (a == 0 || b == 0) return 0;
+    return GF_EXP[(GF_LOG[a] + GF_LOG[b]) % 255];
 }
