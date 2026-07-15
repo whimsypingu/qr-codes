@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <math.h>
 #include "canvas.h"
 #include "encode.h"
 
@@ -23,17 +24,76 @@ void position_square(QR *qr, int start_row, int start_col) {
     }
 }
 
+void set_position_squares(QR *qr) {
+    position_square(qr, 0, 0);              //top left
+    position_square(qr, 0, qr->size - 7);   //top right
+    position_square(qr, qr->size - 7, 0);   //bottom left
+}
+
 void alignment_square(QR *qr, int start_row, int start_col) {
-    for (int r = 0; r < 5; r++) {
-        for (int c = 0; c < 5; c++) {
+    //reserved check
+    for (int r = -2; r <= 2; r++) {
+        for (int c = -2; c <= 2; c++) {
+            int target_row = start_row + r;
+            int target_col = start_col + c;
+
+            if (is_reserved(qr, target_row, target_col)) {
+                return;
+            }
+        }
+    }
+
+    for (int r = -2; r < 3; r++) {
+        for (int c = -2; c < 3; c++) {
 
             int target_row = start_row + r;
             int target_col = start_col + c;
 
-            if (r == 0 || r == 4 || c == 0 || c == 4 || (r == 2 && c == 2)) {
+            if (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0)) {
                 set_pixel(qr, target_row, target_col, BLACK);
             }
             set_reserved(qr, target_row, target_col, true);
+        }
+    }
+}
+
+void set_alignment_squares(QR *qr) {
+    if (qr->version < 2) {
+        return;
+    }
+
+    printf("DEBUG: Entered set_alignment_squares successfully!\n");
+    fflush(stdout); // Force it to print immediately
+
+    int n = (qr->version / 7) + 2;
+
+    int tracks[7];
+
+    tracks[0] = 6;
+    tracks[n - 1] = qr->size - 7;
+
+    if (n > 2) {
+        int diff = tracks[n - 1] - tracks[0];
+
+        double quotient = (double)diff / (n - 1);
+
+        int step = (int)ceil(quotient);
+
+        if (step % 2 != 0) {
+            step++;
+        }
+
+        for (int i = n - 2; i > 0; i--) {
+            tracks[i] = tracks[n - 1] - (n - 1 - i) * step;
+        }
+    }
+
+    for (int r = 0; r < n; r++) {
+        for (int c = 0; c < n; c++) {
+            int row = tracks[r];
+            int col = tracks[c];
+
+            alignment_square(qr, row, col);
         }
     }
 }
@@ -82,10 +142,14 @@ void fill(QR *qr, Bitstream *stream) {
 
 //prepare a qr
 QR* generate_qr(int version, const char *text) {
+    printf("DEBUG: Entered generate_qr successfully!\n");
+    fflush(stdout); // Force it to print immediately
+    
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
     //calculate size dynamically
+    qr->version = version;
     int s = 21 + (version - 1) * 4;
     qr->size = s;
 
@@ -101,11 +165,8 @@ QR* generate_qr(int version, const char *text) {
     }
 
     //build out initial functional elements
-    position_square(qr, 0, 0);          //top left
-    position_square(qr, 0, s - 7);      //top right
-    position_square(qr, s - 7, 0);      //bottom left
-
-    alignment_square(qr, 26, 26);
+    set_position_squares(qr);
+    set_alignment_squares(qr);
 
     timing_strips(qr);
 
@@ -159,4 +220,5 @@ void print_canvas(const QR *qr) {
         }
         printf("\n");
     }
+    fflush(stdout);
 }
