@@ -58,28 +58,25 @@ void alignment_square(QR *qr, int start_row, int start_col) {
 }
 
 void set_alignment_squares(QR *qr) {
-    if (qr->version < 2) {
+    //https://dev.to/maxart2501/let-s-develop-a-qr-code-generator-part-viii-different-sizes-1e0e
+    if (qr->version == 1) {
         return;
     }
 
-    printf("DEBUG: Entered set_alignment_squares successfully!\n");
-    fflush(stdout); // Force it to print immediately
-
     int n = (qr->version / 7) + 2;
-
-    int tracks[7];
+    int tracks[7]; //maximum 7 tracks for largest version 40
 
     tracks[0] = 6;
     tracks[n - 1] = qr->size - 7;
 
+    //more than 2 tracks
     if (n > 2) {
         int diff = tracks[n - 1] - tracks[0];
 
         double quotient = (double)diff / (n - 1);
 
-        int step = (int)ceil(quotient);
-
-        if (step % 2 != 0) {
+        int step = (int)round(quotient); //calculate using round instead of ceil because version 32 (and possibly more) tracks are calculated incorrectly with ceil
+        if (step % 2 == 1) {
             step++;
         }
 
@@ -89,6 +86,7 @@ void set_alignment_squares(QR *qr) {
     }
 
     for (int r = 0; r < n; r++) {
+        printf("track value: %d\n", tracks[r]);
         for (int c = 0; c < n; c++) {
             int row = tracks[r];
             int col = tracks[c];
