@@ -17,14 +17,18 @@ void append_bits(Bitstream *stream, uint32_t value, int num_bits) {
     }
 }
 
-Bitstream encode(const char *text) {
+Bitstream encode(const int version, const char *text) {
     Bitstream stream = { .bit_count = 0, .data = {0} };
 
     int text_len = strlen(text);
 
     append_bits(&stream, 0x04, 4); //byte encoding mode
 
-    append_bits(&stream, text_len, 8); //length
+    if (version <= 9) {
+        append_bits(&stream, text_len, 8); //length
+    } else {
+        append_bits(&stream, text_len, 16);
+    }
 
     for (int i = 0; i < text_len; i++) {
         append_bits(&stream, (unsigned char)text[i], 8); //each character

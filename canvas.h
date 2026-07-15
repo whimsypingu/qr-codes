@@ -15,7 +15,7 @@ typedef struct {
     bool *reserved;
 } QR;
 
-QR* generate_qr(int version, const char *text);
+QR* generate_qr(const int version, const char *text);
 void free_qr(QR *qr);
 
 //helper functions

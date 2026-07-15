@@ -139,7 +139,7 @@ void fill(QR *qr, Bitstream *stream) {
 
 
 //prepare a qr
-QR* generate_qr(int version, const char *text) {
+QR* generate_qr(const int version, const char *text) {
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
@@ -166,7 +166,7 @@ QR* generate_qr(int version, const char *text) {
     timing_strips(qr);
 
     //populate with data
-    Bitstream stream = encode(text);
+    Bitstream stream = encode(version, text);
     fill(qr, &stream);
 
     return qr;
