@@ -70,12 +70,12 @@ void set_alignment_squares(QR *qr) {
     tracks[n - 1] = qr->size - 7;
 
     //more than 2 tracks
+    //https://www.thonky.com/qr-code-tutorial/alignment-pattern-locations
     if (n > 2) {
         int diff = tracks[n - 1] - tracks[0];
-
         double quotient = (double)diff / (n - 1);
 
-        int step = (int)round(quotient); //calculate using round instead of ceil because version 32 (and possibly more) tracks are calculated incorrectly with ceil
+        int step = (int)round(quotient); //round instead of ceil because version 32 (and possibly more) tracks are calculated incorrectly with ceil
         if (step % 2 == 1) {
             step++;
         }
@@ -85,8 +85,8 @@ void set_alignment_squares(QR *qr) {
         }
     }
 
+    //place alignment square
     for (int r = 0; r < n; r++) {
-        printf("track value: %d\n", tracks[r]);
         for (int c = 0; c < n; c++) {
             int row = tracks[r];
             int col = tracks[c];
@@ -140,9 +140,6 @@ void fill(QR *qr, Bitstream *stream) {
 
 //prepare a qr
 QR* generate_qr(int version, const char *text) {
-    printf("DEBUG: Entered generate_qr successfully!\n");
-    fflush(stdout); // Force it to print immediately
-    
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
