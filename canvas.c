@@ -75,15 +75,11 @@ QR* generate_qr(const int version, const char *text) {
     stream = encode_format(0x02, 0x00); //hard coded H (0b10) and mask 0 (0b000)
     fill_format(qr, &stream);
 
-    //print_bitstream(&stream);
-
     //version areas
     if (version >= 7) {
         clear_stream(&stream);
         stream = encode_version(0x07); //hard coded version 7 (0b111)
         fill_version(qr, &stream);
-
-        //print_bitstream(&stream);
     }
 
     return qr;

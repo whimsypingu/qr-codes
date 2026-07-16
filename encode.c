@@ -41,93 +41,6 @@ static uint32_t bch(uint32_t data, uint32_t g, int num_data_bits, int num_ec_bit
 * PUBLIC FUNCTIONS
 *====================================================*/
 
-
-
-void test_rs_generation(void) {
-    // 1. Define standard V1-M inputs
-    RS_Block test_block = {
-        // .data = {0x40, 0xd2, 0x75, 0x47, 0x76, 0x17, 0x32, 0x06, 
-        //          0x27, 0x26, 0x96, 0xc6, 0xc6, 0x96, 0x70, 0xec},
-        .data = {
-            32, 91, 11, 120, 
-            209, 114, 220, 77, 
-            67, 64, 236, 17, 
-            236, 17, 236, 17
-        },
-        .data_len = 16,
-        .ec_len = 10
-    };
-    
-    // Standard QR generator polynomial coefficients for 10 EC codewords 
-    // Ordered from highest degree to lowest: g_9 to g_0
-    uint8_t standard_g[10] = {
-        251, 67, 46, 61, 118, 
-        70, 64, 94, 32, 45
-    };
-    uint8_t question_g[10] = {
-        216, 194, 159, 111, 199,
-        94, 95, 113, 157, 193
-    };
-    
-    // Expected output
-    // uint8_t expected_ec[10] = {0xbc, 0x2a, 0x90, 0x13, 0x6b, 0xaf, 0xef, 0xfd, 0x4b, 0xe0};
-    uint8_t expected_ec[10] = {
-        196, 35, 39, 119, 235,
-        215, 231, 226, 93, 23
-    };
-
-    // 2. Run your function
-    // generate_block_ec(&test_block, question_g);
-
-    uint8_t *test_g = calculate_generator_polynomial(test_block.ec_len);
-    printf("--- Generator Polynomial g(x) for ec_len = %d ---\n", test_block.ec_len);
-    printf("Number of coefficients: %d\n\n", test_block.ec_len + 1);
-    
-    for (int i = 0; i <= test_block.ec_len; i++) {
-        int power_of_x = test_block.ec_len - i;
-        uint8_t coeff = test_g[i];
-        
-        // Find the matching alpha power (log value)
-        // If coeff is 0, it doesn't have an alpha representation
-        if (coeff == 0) {
-            printf("g[%d] (coeff of x^%d): 0\n", i, power_of_x);
-        } else {
-            int alpha_power = GF_LOG[coeff];
-            printf("g[%2d] (coeff of x^%2d): %3d (0x%02X) -> alpha^%d\n", 
-                   i, power_of_x, coeff, coeff, alpha_power);
-        }
-    }
-    generate_block_ec(&test_block, test_g);
-
-    // 3. Evaluate
-    int matches = 1;
-    printf("Generated EC: ");
-    for (int i = 0; i < test_block.ec_len; i++) {
-        printf("%02X ", test_block.ec[i]);
-        if (test_block.ec[i] != expected_ec[i]) {
-            matches = 0;
-        }
-    }
-    printf("\nExpected  EC: ");
-    for (int i = 0; i < 10; i++) {
-        printf("%02X ", expected_ec[i]);
-    }
-    printf("\n");
-
-    if (matches) {
-        printf("✅ SUCCESS: Division logic and GF multiplication are completely correct!\n");
-    } else {
-        printf("❌ FAILURE: Results do not match. Check your gf_mul implementation or polynomial orientation.\n");
-    }
-
-    int res1 = gf_mul(3, 2);
-    int res2 = gf_mul(14, 56);
-    int res3 = gf_mul(128, 2);
-
-    printf("%d, %d, %d -- expected 6, 54, 29", res1, res2, res3);
-}
-
-
 /**
  * @brief Encodes text into a QR ready Bitstream using byte-encoding.
  * @param version   Version number
@@ -172,8 +85,6 @@ Bitstream encode_meat(const int version, const char *text) {
         }
     }
     
-    //printf("%d padding bytes added\n", padding_bytes); //debug
-
     //partition
     RS_Block *blocks = partition_blocks(&stream, info);
 
@@ -181,44 +92,8 @@ Bitstream encode_meat(const int version, const char *text) {
     init_gf_tables();
     uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
 
-
-    for (int b = 0; b < total_required_blocks; b++) { //debug
-        printf("\n--- block %d (data size: %d, ec target size: %d) ---\n Data (Hex): ", b+1, blocks[b].data_len, blocks[b].ec_len);
-        for (int i = 0; i < blocks[b].data_len; i++) {
-            printf("%03X ", blocks[b].data[i]);
-        }
-        printf("\n Data (Dec): ");
-        for (int i = 0; i < blocks[b].data_len; i++) {
-            printf("%3d ", blocks[b].data[i]);
-        }
-        printf("\n EC   (Dec): ");
-
+    for (int b = 0; b < total_required_blocks; b++) {
         generate_block_ec(&blocks[b], g);
-
-        for (int i = 0; i < blocks[b].ec_len; i++) {
-            printf("%3d ", blocks[b].ec[i]);
-        }
-        printf("\n ec_len: %d\n", blocks[b].ec_len);
-        
-    }
-
-
-    printf("--- Generator Polynomial g(x) for ec_len = %d ---\n", blocks[0].ec_len);
-    printf("Number of coefficients: %d\n\n", blocks[0].ec_len + 1);
-    
-    for (int i = 0; i <= blocks[0].ec_len; i++) {
-        int power_of_x = blocks[0].ec_len - i;
-        uint8_t coeff = g[i];
-        
-        // Find the matching alpha power (log value)
-        // If coeff is 0, it doesn't have an alpha representation
-        if (coeff == 0) {
-            printf("g[%d] (coeff of x^%d): 0\n", i, power_of_x);
-        } else {
-            int alpha_power = GF_LOG[coeff];
-            printf("g[%2d] (coeff of x^%2d): %3d (0x%02X) -> alpha^%d\n", 
-                   i, power_of_x, coeff, coeff, alpha_power);
-        }
     }
 
     //reset stream and build interleaved data stream
@@ -241,9 +116,8 @@ Bitstream encode_meat(const int version, const char *text) {
         }
     }
 
-    //print_bitstream(&stream);
-
-    test_rs_generation();
+    free(blocks);
+    free(g);
 
     return stream;
 }
