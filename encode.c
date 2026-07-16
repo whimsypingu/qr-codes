@@ -22,6 +22,7 @@ static uint8_t GF_LOG[256];
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
+static void clear_stream(Bitstream *stream);
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
 static const RS_Block_Info* get_block_info(int version, char ec_level);
 static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
@@ -30,6 +31,8 @@ static void init_gf_tables();
 static uint8_t gf_mul(uint8_t a, uint8_t b);
 static uint8_t* calculate_generator_polynomial(int ec_len);
 static void generate_block_ec(RS_Block *block, uint8_t *g);
+
+static inline int max_int(int a, int b);
 
 
 /*====================================================
@@ -68,7 +71,9 @@ Bitstream encode(const int version, const char *text) {
     //calculate total capacity target
     const RS_Block_Info *info = get_block_info(version, 'H');
 
+    int total_required_blocks = (info->g1_blocks + info->g2_blocks);
     int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
+
     int padding_bytes = 0; //even for 0xEC, odd for 0x11
     while (stream.bit_count < total_required_bytes * 8) {
         if (padding_bytes++ % 2 == 0) {
@@ -88,7 +93,7 @@ Bitstream encode(const int version, const char *text) {
     uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
 
 
-    for (int b = 0; b < 5; b++) { //debug
+    for (int b = 0; b < total_required_blocks; b++) { //debug
         printf("\n--- block %d (data size: %d, ec target size: %d) ---\n Data (Hex): ", b+1, blocks[b].data_len, blocks[b].ec_len);
         for (int i = 0; i < blocks[b].data_len; i++) {
             printf("%03X ", blocks[b].data[i]);
@@ -126,6 +131,28 @@ Bitstream encode(const int version, const char *text) {
                    i, power_of_x, coeff, coeff, alpha_power);
         }
     }
+
+    //reset stream and build interleaved data stream
+    clear_stream(&stream);
+
+    //round robin style bytes from the data blocks
+    for (int i = 0; i < max_int(info->g1_data_bytes, info->g2_data_bytes); i++) {
+        for (int b = 0; b < total_required_blocks; b++) {
+
+            if (i >= blocks[b].data_len) continue;
+
+            append_bits(&stream, blocks[b].data[i], 8);
+        }
+    }
+
+    //round robin style bytes from the error correction parts of the blocks
+    for (int i = 0; i < info->ec_codewords; i++) {
+        for (int b = 0; b < total_required_blocks; b++) {
+            append_bits(&stream, blocks[b].ec[i], 8);
+        }
+    }
+
+    print_bitstream(&stream);
 
     return stream;
 }
@@ -172,6 +199,13 @@ void print_bitstream(const Bitstream *stream) {
 /*====================================================
 * PRIVATE FUNCTIONS
 *====================================================*/
+
+/**
+ * @brief Clear and reset a Bitstream.
+ */
+static void clear_stream(Bitstream *stream) {
+    memset(stream, 0, sizeof(Bitstream));
+}
 
 /**
  * @brief Appends bits to a Bitstream.
@@ -356,4 +390,12 @@ static void generate_block_ec(RS_Block *block, uint8_t *g) {
             }
         }
     }
+}
+
+
+/**
+ * @brief Safely return maximum of two ints
+ */
+static inline int max_int(int a, int b) {
+    return (a > b) ? a : b;
 }
