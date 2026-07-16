@@ -22,7 +22,7 @@ static uint8_t GF_LOG[256];
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
-static void clear_stream(Bitstream *stream);
+
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
 static const RS_Block_Info* get_block_info(int version, char ec_level);
 static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
@@ -33,6 +33,8 @@ static uint8_t* calculate_generator_polynomial(int ec_len);
 static void generate_block_ec(RS_Block *block, uint8_t *g);
 
 static inline int max_int(int a, int b);
+
+static uint32_t bch(uint32_t data, uint32_t g, int num_data_bits, int num_ec_bits);
 
 
 /*====================================================
@@ -158,6 +160,35 @@ Bitstream encode_meat(const int version, const char *text) {
 }
 
 /**
+ * @brief Produces a Bitstream of 15 bits for the format data.
+ * @param ec_level      2 bits representing the error correction
+ * @param mask_pattern  3 bits representing the mask pattern
+ * @retval Stream of 15 bits
+ */
+Bitstream encode_format(uint8_t ec_level, uint8_t mask_pattern) {
+    //2 bits for ec level and 3 for mask number
+    uint32_t data = (ec_level << 3) | (mask_pattern & 0x07);
+
+    uint32_t raw_format = bch(data, 0x537, 5, 10);
+
+    uint32_t formatted = raw_format ^ 0x5412; //XOR mask with format specific mask 0101 0100 0001 0010
+
+    Bitstream stream = { .bit_count = 0, .data = {0} };
+    append_bits(&stream, formatted, 15); //push the 15 bits onto the stream
+
+    return stream;
+}
+
+/**
+ * @brief Clear and reset a Bitstream.
+ * @param stream    Bitstream to clear
+ * @retval None
+ */
+void clear_stream(Bitstream *stream) {
+    memset(stream, 0, sizeof(Bitstream));
+}
+
+/**
  * @brief Reads a bit from the Bitstream.
  * @param stream    Bitstream to read from
  * @param bit_index Index of the bit
@@ -199,13 +230,6 @@ void print_bitstream(const Bitstream *stream) {
 /*====================================================
 * PRIVATE FUNCTIONS
 *====================================================*/
-
-/**
- * @brief Clear and reset a Bitstream.
- */
-static void clear_stream(Bitstream *stream) {
-    memset(stream, 0, sizeof(Bitstream));
-}
 
 /**
  * @brief Appends bits to a Bitstream.
@@ -398,4 +422,28 @@ static void generate_block_ec(RS_Block *block, uint8_t *g) {
  */
 static inline int max_int(int a, int b) {
     return (a > b) ? a : b;
+}
+
+
+/**
+ * @brief Calculate BCH encoding
+ * @param data  Data to be processed
+ * @param g     Generator polynomial
+ * @param num_data_bits     Bits in data
+ * @param num_ec_bits       Bits to produce, also equal to bits in generator
+ */
+static uint32_t bch(uint32_t data, uint32_t g, int num_data_bits, int num_ec_bits) {
+    uint32_t dividend = data << num_ec_bits; //shove left to make room for encoded bits
+
+    //processing each digit from the MSB
+    for (int i = num_data_bits - 1; i >= 0; i--) {
+        int first_term = dividend >> (i + num_ec_bits);
+        if (first_term & 1) {
+            //shift the generator polynomial to line up with the first term and subtract (XOR in GF(2)) them
+            //the number of bits in g should be equal to num_ec_bits otherwise it can't line them up
+            dividend ^= (g << i); 
+        }
+    }
+
+    return (data << num_ec_bits) | dividend;
 }

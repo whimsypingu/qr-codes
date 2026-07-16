@@ -18,8 +18,10 @@ static void set_alignment_squares(QR *qr);
 static void set_timing_strips(QR *qr);
 static void reserve_format_strips(QR *qr);
 static void reserve_version_areas(QR *qr);
-static void fill(QR *qr, Bitstream *stream);
+static void fill_meat(QR *qr, Bitstream *stream);
 static void mask(QR *qr);
+
+static void fill_format(QR *qr, Bitstream *stream);
 
 
 /*====================================================
@@ -62,10 +64,17 @@ QR* generate_qr(const int version, const char *text) {
 
     //populate with data
     Bitstream stream = encode_meat(version, text);
-    fill(qr, &stream);
+    fill_meat(qr, &stream);
 
     mask(qr);
 
+    clear_stream(&stream);
+
+    stream = encode_format(0x02, 0x00); //hard coded H (0b10) and mask 0 (0b000)
+
+    //print_bitstream(&stream);
+
+    fill_format(qr, &stream);
     return qr;
 }
 
@@ -322,7 +331,7 @@ static void reserve_version_areas(QR *qr) {
 /**
  * @brief Fills in non-reserved area of the canvas with a given Bitstream.
  */
-static void fill(QR *qr, Bitstream *stream) {
+static void fill_meat(QR *qr, Bitstream *stream) {
     int bit_index = 0;
 
     bool moving_up = true;
@@ -368,4 +377,36 @@ static void mask(QR *qr) {
             }
         }
     }
+}
+
+
+/**
+ * @brief Fill in the format strips.
+ */
+static void fill_format(QR *qr, Bitstream *stream) {
+    int r = qr->size - 1;
+    int c = 0;
+    for (int i = 0; i < stream->bit_count; i++) {
+        set_pixel(qr, r, 8, read_bit(stream, i));
+        set_pixel(qr, 8, c, read_bit(stream, i));
+
+        //row for the vertical strip in the 9th column
+        if (r == qr->size - 7) {
+            r = 8;
+        } else if (r == 7) {
+            r = 5;
+        } else {
+            r--;
+        }
+
+        //column for the horizontal strip in the 9th row
+        if (c == 5) {
+            c = 7;
+        } else if (c == 7) {
+            c = qr->size - 8;
+        } else {
+            c++;
+        }
+    }
+    set_pixel(qr, qr->size - 8, 8, BLACK); //the dark module
 }
