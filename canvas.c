@@ -6,6 +6,7 @@
 #include "canvas.h"
 #include "encode.h"
 
+#define QUIET_ZONE_PADDING 4
 
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
@@ -22,6 +23,7 @@ static void fill_meat(QR *qr, Bitstream *stream);
 static void mask(QR *qr);
 
 static void fill_format(QR *qr, Bitstream *stream);
+static void fill_version(QR *qr, Bitstream *stream);
 
 
 /*====================================================
@@ -68,13 +70,20 @@ QR* generate_qr(const int version, const char *text) {
 
     mask(qr);
 
+    //format strips
     clear_stream(&stream);
-
     stream = encode_format(0x02, 0x00); //hard coded H (0b10) and mask 0 (0b000)
+    fill_format(qr, &stream);
 
     //print_bitstream(&stream);
 
-    fill_format(qr, &stream);
+    //version areas
+    clear_stream(&stream);
+    stream = encode_version(0x07); //hard coded version 7 (0b111)
+    fill_version(qr, &stream);
+
+    //print_bitstream(&stream);
+
     return qr;
 }
 
@@ -153,9 +162,36 @@ bool is_reserved(const QR *qr, int r, int c) {
  * @retval None
  */
 void print_canvas(const QR *qr) {
+    //top quiet zone
+    for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
+        for (int j = 0; j < qr->size + (2 * QUIET_ZONE_PADDING); j++) {
+            printf("██");
+        }
+        printf("\n");
+    }
+
     for (int r = 0; r < qr->size; r++) {
+        //left quiet zone
+        for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
+            printf("██");
+        }
+
+        //canvas
         for (int c = 0; c < qr->size; c++) {
             printf(get_pixel(qr, r, c) == WHITE ? "██" : "  ");
+        }
+
+        //right quiet zone
+        for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
+            printf("██");
+        }
+        printf("\n");
+    }
+
+    //bottom quiet zone
+    for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
+        for (int j = 0; j < qr->size + (2 * QUIET_ZONE_PADDING); j++) {
+            printf("██");
         }
         printf("\n");
     }
@@ -409,4 +445,22 @@ static void fill_format(QR *qr, Bitstream *stream) {
         }
     }
     set_pixel(qr, qr->size - 8, 8, BLACK); //the dark module
+}
+
+/**
+ * @brief Fill in the version areas.
+ */
+static void fill_version(QR *qr, Bitstream *stream) {
+    int bit_index = 0;
+    for (int c = 0; c < 6; c++) {
+        for (int r = 0; r < 3; r++) {
+            int target_row = qr->size - 9 - r;
+            int target_col = 5 - c;
+
+            set_pixel(qr, target_row, target_col, read_bit(stream, bit_index));
+            set_pixel(qr, target_col, target_row, read_bit(stream, bit_index));
+
+            bit_index++;
+        }
+    }
 }

@@ -169,12 +169,28 @@ Bitstream encode_format(uint8_t ec_level, uint8_t mask_pattern) {
     //2 bits for ec level and 3 for mask number
     uint32_t data = (ec_level << 3) | (mask_pattern & 0x07);
 
-    uint32_t raw_format = bch(data, 0x537, 5, 10);
+    //https://www.thonky.com/qr-code-tutorial/format-version-information
+    uint32_t raw_format = bch(data, 0x537, 5, 10); //generator polynomial is 0101 0011 0111
 
-    uint32_t formatted = raw_format ^ 0x5412; //XOR mask with format specific mask 0101 0100 0001 0010
+    uint32_t masked = raw_format ^ 0x5412; //XOR mask with format specific mask 0101 0100 0001 0010
 
     Bitstream stream = { .bit_count = 0, .data = {0} };
-    append_bits(&stream, formatted, 15); //push the 15 bits onto the stream
+    append_bits(&stream, masked, 15); //push the 15 bits onto the stream
+
+    return stream;
+}
+
+/**
+ * @brief Produces a Bitstream of 18 bits for the version information.
+ * @param version       6 bits representing the version
+ * @retval Stream of 18 bits
+ */
+Bitstream encode_version(uint8_t version) {
+    //https://www.thonky.com/qr-code-tutorial/format-version-information
+    uint32_t raw_version = bch(version, 0x1F25, 6, 12); //generator polynomial is 0001 1111 0010 0101
+
+    Bitstream stream = { .bit_count = 0, .data = {0} };
+    append_bits(&stream, raw_version, 18);
 
     return stream;
 }

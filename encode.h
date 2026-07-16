@@ -31,6 +31,7 @@ typedef struct {
 
 Bitstream encode_meat(const int version, const char *text);
 Bitstream encode_format(uint8_t ec_level, uint8_t mask_pattern);
+Bitstream encode_version(uint8_t version);
 
 void clear_stream(Bitstream *stream);
 uint8_t read_bit(const Bitstream *stream, int bit_index);
