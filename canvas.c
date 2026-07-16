@@ -350,5 +350,9 @@ static void fill(QR *qr, Bitstream *stream) {
 
         moving_up = !moving_up;
     }
+
+    if (stream->bit_count != bit_index) {
+        printf("\nMismatch! Bitstream has %d bits, but filled in %d bits!\n", stream->bit_count, bit_index);
+    }
 }
 
