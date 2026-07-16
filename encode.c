@@ -30,19 +30,7 @@ static void generate_block_ec(RS_Block *block);
 
 static void init_gf_tables();
 static uint8_t gf_mul(uint8_t a, uint8_t b);
-static uint8_t* calculate_generator_polynomial(int ec_len) {
-    uint8_t* g = malloc((ec_len + 1) * sizeof(uint8_t));
-
-    // memset(g, 0, sizeof())
-
-    // for (int i = 0; i < ec_len; i++) {
-    //     uint8_t alpha_power = GF_EXP[i];
-
-    //     for (int j = i; j >= 0; j--) {
-    //         uint8_t term2 = gf_mul(g[j], alpha_power);
-    //     }
-    // }
-}
+static uint8_t* calculate_generator_polynomial(int ec_len);
 
 
 /*====================================================
@@ -106,8 +94,25 @@ Bitstream encode(const int version, const char *text) {
 
     //math
     init_gf_tables();
-    for (int i = 0; i < 256; i++) {
-        printf("%d\t%d\t%d\t%d\n", i, GF_EXP[i], i, GF_LOG[i]);
+    uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
+
+
+    printf("--- Generator Polynomial g(x) for ec_len = %d ---\n", blocks[0].ec_len);
+    printf("Number of coefficients: %d\n\n", blocks[0].ec_len + 1);
+    
+    for (int i = 0; i <= blocks[0].ec_len; i++) {
+        int power_of_x = blocks[0].ec_len - i;
+        uint8_t coeff = g[i];
+        
+        // Find the matching alpha power (log value)
+        // If coeff is 0, it doesn't have an alpha representation
+        if (coeff == 0) {
+            printf("g[%d] (coeff of x^%d): 0\n", i, power_of_x);
+        } else {
+            int alpha_power = GF_LOG[coeff];
+            printf("g[%2d] (coeff of x^%2d): %3d (0x%02X) -> alpha^%d\n", 
+                   i, power_of_x, coeff, coeff, alpha_power);
+        }
     }
 
     return stream;
@@ -248,7 +253,12 @@ static void generate_block_ec(RS_Block *block) {
 }
 
 
+/**
+ * @brief Build log and antilog tables for GF(2^8)
+ * @retval None
+ */
 void init_gf_tables() {
+    //https://www.thonky.com/qr-code-tutorial/log-antilog-table
     int val = 1;
     for (int i = 0; i < 255; i++) {
         GF_EXP[i] = val;
@@ -265,8 +275,53 @@ void init_gf_tables() {
 }
 
 
-
+/**
+ * @brief Multiply in the Galois field
+ * @param a Operand
+ * @param b Operand
+ * @retval Wizard trickery
+ */
 static uint8_t gf_mul(uint8_t a, uint8_t b) {
+    //https://www.thonky.com/qr-code-tutorial/error-correction-coding#step-1-break-data-codewords-into-blocks-if-necessary (ctrl f 'modulo 255')
     if (a == 0 || b == 0) return 0;
-    return GF_EXP[(GF_LOG[a] + GF_LOG[b]) % 255];
+    return GF_EXP[(GF_LOG[a] + GF_LOG[b]) % 255]; //confusing math but basically the log rule (e^a + e^b = e^(a + b)) with some extra mappings
+}
+
+
+/**
+ * @brief Calculate the generator polynomial.
+ * @param ec_len    Number of error correction codewords, which is also the target output polynomial degree
+ * @retval Pointer to allocated array of size (ec_len + 1) containing coefficients from highest power to lowest power
+ */
+static uint8_t* calculate_generator_polynomial(int ec_len) {
+    uint8_t* g = calloc(ec_len + 1, sizeof(uint8_t));
+
+    g[0] = 1; //start with the first coefficient to 1 (1 * alpha^0) where alpha is 2
+    
+    for (int i = 0; i < ec_len; i++) {
+        uint8_t binomial_constant = GF_EXP[i]; //this is like the constant part of the binomial we are combining into the generator (alpha^i)
+
+        //do the shifting math on binomial multiplication -- pen and paper is helpful
+        for (int j = i; j >= 0; j--) {
+            uint8_t term_constant = gf_mul(g[j], binomial_constant); //constant * constant
+
+            g[j + 1] ^= g[j]; // shift g[j] up one position and XOR it with the existing value
+            g[j] = term_constant; //put the multiplied constant into the g[j] position to be XORed in the next iteration if available
+        }
+    }
+
+    //reverse array since we built from low power to high power left to right, and it is flipped. use pointer trick
+    uint8_t *start = g;
+    uint8_t *end = g + ec_len;
+
+    while (start < end) {
+        uint8_t temp = *start;
+        *start = *end;
+        *end = temp;
+
+        start++;
+        end--;
+    }
+
+    return g;
 }
