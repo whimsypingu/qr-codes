@@ -29,5 +29,7 @@ int main(int argc, char *argv[]) {
     printf("\n");
     print_reserved(qr);
 
+    export_to_pbm(qr, "test_qr");
+
     return 0;
 }

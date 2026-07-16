@@ -26,4 +26,6 @@ bool is_reserved(const QR *qr, int r, int c);
 void print_canvas(const QR *qr);
 void print_reserved(const QR *qr);
 
+void export_to_pbm(const QR *qr, const char *filename);
+
 #endif

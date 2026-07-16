@@ -78,11 +78,13 @@ QR* generate_qr(const int version, const char *text) {
     //print_bitstream(&stream);
 
     //version areas
-    clear_stream(&stream);
-    stream = encode_version(0x07); //hard coded version 7 (0b111)
-    fill_version(qr, &stream);
+    if (version >= 7) {
+        clear_stream(&stream);
+        stream = encode_version(0x07); //hard coded version 7 (0b111)
+        fill_version(qr, &stream);
 
-    //print_bitstream(&stream);
+        //print_bitstream(&stream);
+    }
 
     return qr;
 }
@@ -209,6 +211,37 @@ void print_reserved(const QR *qr) {
         }
         printf("\n");
     }
+}
+
+/**
+ * @brief Export to a portable bitmap
+ */
+void export_to_pbm(const QR *qr, const char *filename) {
+    FILE *f = fopen(filename, "w");
+
+    int scale = 8;
+    int quiet_zone = 4;
+    int image_size = (qr->size + (2 * quiet_zone)) * scale;
+    
+    //P1 header means ASCII black-and-white bitmap
+    fprintf(f, "P1\n%d %d\n", image_size, image_size);
+
+    for (int r = 0; r < image_size; r++) {
+        int qr_r = (r / scale) - quiet_zone;
+        for (int c = 0; c < image_size; c++) {
+            int qr_c = (c / scale) - quiet_zone;
+
+            // Quiet zone boundaries default to white (0 in PBM)
+            if (qr_r < 0 || qr_r >= qr->size || qr_c < 0 || qr_c >= qr->size) {
+                fprintf(f, "0 ");
+            } else {
+                // In PBM format, 1 is black, 0 is white
+                fprintf(f, "%d ", get_pixel(qr, qr_r, qr_c) == BLACK ? 1 : 0);
+            }
+        }
+        fprintf(f, "\n");
+    }
+    fclose(f);
 }
 
 
