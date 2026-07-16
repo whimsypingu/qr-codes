@@ -26,11 +26,10 @@ static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
 static const RS_Block_Info* get_block_info(int version, char ec_level);
 static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
 
-static void generate_block_ec(RS_Block *block);
-
 static void init_gf_tables();
 static uint8_t gf_mul(uint8_t a, uint8_t b);
 static uint8_t* calculate_generator_polynomial(int ec_len);
+static void generate_block_ec(RS_Block *block, uint8_t *g);
 
 
 /*====================================================
@@ -84,17 +83,30 @@ Bitstream encode(const int version, const char *text) {
     //partition
     RS_Block *blocks = partition_blocks(&stream, info);
 
-    // for (int b = 0; b < 5; b++) { //debug
-    //     printf("\n--- block %d (data size: %d, ec target size: %d) ---\n Data (Hex): ", b+1, blocks[b].data_len, blocks[b].ec_len);
-    //     for (int i = 0; i < blocks[b].data_len; i++) {
-    //         printf("%02X ", blocks[b].data[i]);
-    //     }
-    //     printf("\n");
-    // }
-
     //math
     init_gf_tables();
     uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
+
+
+    for (int b = 0; b < 5; b++) { //debug
+        printf("\n--- block %d (data size: %d, ec target size: %d) ---\n Data (Hex): ", b+1, blocks[b].data_len, blocks[b].ec_len);
+        for (int i = 0; i < blocks[b].data_len; i++) {
+            printf("%03X ", blocks[b].data[i]);
+        }
+        printf("\n Data (Dec): ");
+        for (int i = 0; i < blocks[b].data_len; i++) {
+            printf("%3d ", blocks[b].data[i]);
+        }
+        printf("\n EC   (Dec): ");
+
+        generate_block_ec(&blocks[b], g);
+
+        for (int i = 0; i < blocks[b].ec_len; i++) {
+            printf("%3d ", blocks[b].ec[i]);
+        }
+        printf("\n ec_len: %d\n", blocks[b].ec_len);
+        
+    }
 
 
     printf("--- Generator Polynomial g(x) for ec_len = %d ---\n", blocks[0].ec_len);
@@ -243,15 +255,6 @@ static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *
     return blocks;
 }
 
-/**
- * @brief Generates and writes the Reed-Solomon error correction bytes directly into a block's internal ec buffer.
- * @param block Pointer to the RS_Block to process
- * @retval None
- */
-static void generate_block_ec(RS_Block *block) {
-
-}
-
 
 /**
  * @brief Build log and antilog tables for GF(2^8)
@@ -324,4 +327,33 @@ static uint8_t* calculate_generator_polynomial(int ec_len) {
     }
 
     return g;
+}
+
+
+/**
+ * @brief Generates and writes the Reed-Solomon error correction bytes directly into a block's internal ec buffer.
+ * @param block Pointer to the RS_Block to process
+ * @param g     Pointer to the generator polynomial array
+ * @retval None
+ */
+static void generate_block_ec(RS_Block *block, uint8_t *g) {
+    memset(block->ec, 0, block->ec_len); //should already be zeroed out but just in case because it is important here
+
+    //sliding window of each division term as they get processed, similar to long division
+    for (int i = 0; i < block->data_len; i++) {
+        uint8_t feedback = block->data[i] ^ block->ec[0]; //what to multiply generator polynomial to cancel leading term 
+
+        //shift everything left since we removed the highest degree term from the message polynomial
+        for (int j = 0; j < block->ec_len - 1; j++) {
+            block->ec[j] = block->ec[j + 1];
+        }
+        block->ec[block->ec_len - 1] = 0;
+
+        //multiply generator polynomial by the elimination factor (feedback) and subtract (XOR) from running remainder
+        if (feedback != 0) { //skip XOR 0 case
+            for (int j = 0; j < block->ec_len; j++) {  
+                block->ec[j] ^= gf_mul(feedback, g[j]);
+            }
+        }
+    }
 }
