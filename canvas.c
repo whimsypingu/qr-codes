@@ -68,7 +68,8 @@ QR* generate_qr(const int version, const char *text) {
     Bitstream stream = encode_meat(version, text);
     fill_meat(qr, &stream);
 
-    mask(qr);
+    //mask
+    mask(qr); //currently hard coded to mask 0 (0b000)
 
     //format strips
     clear_stream(&stream);
@@ -78,7 +79,7 @@ QR* generate_qr(const int version, const char *text) {
     //version areas
     if (version >= 7) {
         clear_stream(&stream);
-        stream = encode_version(0x07); //hard coded version 7 (0b111)
+        stream = encode_version(version);
         fill_version(qr, &stream);
     }
 
@@ -292,6 +293,7 @@ static void alignment_square(QR *qr, int start_row, int start_col) {
         }
     }
 
+    //put the square down in the center
     for (int r = -2; r < 3; r++) {
         for (int c = -2; c < 3; c++) {
 

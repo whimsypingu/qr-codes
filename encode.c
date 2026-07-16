@@ -116,6 +116,7 @@ Bitstream encode_meat(const int version, const char *text) {
         }
     }
 
+    //memory management
     free(blocks);
     free(g);
 

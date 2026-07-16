@@ -6,6 +6,8 @@
 #include <string.h>
 
 #define MAX_BYTES 256
+#define MAX_DATA_BYTES_PER_BLOCK 128
+#define MAX_EC_BYTES_PER_BLOCK 32
 
 typedef struct {
     int version;
@@ -18,8 +20,8 @@ typedef struct {
 } RS_Block_Info;
 
 typedef struct {
-    uint8_t data[128];
-    uint8_t ec[32];
+    uint8_t data[MAX_DATA_BYTES_PER_BLOCK];
+    uint8_t ec[MAX_EC_BYTES_PER_BLOCK];
     uint8_t data_len;
     uint8_t ec_len;
 } RS_Block;
