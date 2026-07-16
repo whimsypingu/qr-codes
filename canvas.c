@@ -15,10 +15,11 @@ static void set_position_squares(QR *qr);
 static void alignment_square(QR *qr, int start_row, int start_col);
 static void set_alignment_squares(QR *qr);
 
-static void timing_strips(QR *qr);
-static void format_strips(QR *qr);
-static void version_areas(QR *qr);
+static void set_timing_strips(QR *qr);
+static void reserve_format_strips(QR *qr);
+static void reserve_version_areas(QR *qr);
 static void fill(QR *qr, Bitstream *stream);
+static void mask(QR *qr);
 
 
 /*====================================================
@@ -55,13 +56,15 @@ QR* generate_qr(const int version, const char *text) {
     set_position_squares(qr);
     set_alignment_squares(qr);
 
-    timing_strips(qr);
-    format_strips(qr); //reserve areas for now, no placement
-    version_areas(qr);
+    set_timing_strips(qr);
+    reserve_format_strips(qr); //reserve areas for now, no placement
+    reserve_version_areas(qr);
 
     //populate with data
-    Bitstream stream = encode(version, text);
+    Bitstream stream = encode_meat(version, text);
     fill(qr, &stream);
+
+    mask(qr);
 
     return qr;
 }
@@ -274,7 +277,7 @@ static void set_alignment_squares(QR *qr) {
 /**
  * @brief Draws timing strips. Marks reserved.
  */
-static void timing_strips(QR *qr) {
+static void set_timing_strips(QR *qr) {
     for (int i = 8; i < qr->size - 8; i++) {
         if (i % 2 == 0) {
             set_pixel(qr, i, 6, BLACK);
@@ -288,7 +291,7 @@ static void timing_strips(QR *qr) {
 /**
  * @brief Reserves format strips.
  */
-static void format_strips(QR *qr) {
+static void reserve_format_strips(QR *qr) {
     for (int i = 0; i <= 8; i++) {
         set_reserved(qr, 8, i, true); //top left format areas
         set_reserved(qr, i, 8, true);
@@ -303,7 +306,7 @@ static void format_strips(QR *qr) {
 /**
  * @brief Reserves version areas if applicable.
  */
-static void version_areas(QR *qr) {
+static void reserve_version_areas(QR *qr) {
     if (qr->version < 7) {
         return;
     }
@@ -338,11 +341,6 @@ static void fill(QR *qr, Bitstream *stream) {
                 int c = col - i;
 
                 if (!is_reserved(qr, r, c)) {
-                    //temp
-                    if (bit_index < stream->bit_count) {
-                        set_reserved(qr, r, c, true); //temp
-                    }
-
                     set_pixel(qr, r, c, read_bit(stream, bit_index++));
                 }
             }
@@ -351,8 +349,23 @@ static void fill(QR *qr, Bitstream *stream) {
         moving_up = !moving_up;
     }
 
+    //sanity check
     if (stream->bit_count != bit_index) {
         printf("\nMismatch! Bitstream has %d bits, but filled in %d bits!\n", stream->bit_count, bit_index);
     }
 }
 
+
+/**
+ * @brief Apply mask. Currently hard coded to mask 0b000
+ */
+static void mask(QR *qr) {
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            if (!is_reserved(qr, r, c) && ((r + c) % 2 == 0)) {
+                uint8_t flipped = get_pixel(qr, r, c) ^ 0x01;
+                set_pixel(qr, r, c, flipped);
+            }
+        }
+    }
+}

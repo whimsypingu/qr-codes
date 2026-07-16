@@ -29,7 +29,7 @@ typedef struct {
     int32_t bit_count;
 } Bitstream;
 
-Bitstream encode(const int version, const char *text);
+Bitstream encode_meat(const int version, const char *text);
 uint8_t read_bit(const Bitstream *stream, int bit_index);
 void print_bitstream(const Bitstream *stream);
 

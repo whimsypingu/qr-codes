@@ -45,7 +45,7 @@ static inline int max_int(int a, int b);
  * @param text      Text to encode
  * @retval Bitstream of bits ready for processing.
  */
-Bitstream encode(const int version, const char *text) {
+Bitstream encode_meat(const int version, const char *text) {
     Bitstream stream = { .bit_count = 0, .data = {0} };
 
     //byte encoding mode
@@ -152,7 +152,7 @@ Bitstream encode(const int version, const char *text) {
         }
     }
 
-    print_bitstream(&stream);
+    //print_bitstream(&stream);
 
     return stream;
 }
