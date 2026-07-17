@@ -24,7 +24,9 @@ static void set_timing_strips(QR *qr);
 static void reserve_format_strips(QR *qr);
 static void reserve_version_areas(QR *qr);
 static void fill_meat(QR *qr, Bitstream *stream);
-static void mask(QR *qr);
+
+static void apply_mask(QR *qr, uint8_t pattern_id);
+static uint8_t apply_best_mask(QR *qr, Target *target);
 
 static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
@@ -40,7 +42,7 @@ static void fill_version(QR *qr, Bitstream *stream);
  * @param text      Pointer to text to encode
  * @retval Pointer to generated QR
  */
-QR* generate_qr(const int version, const char *text) {
+QR* generate_qr(const int version, const char *text, Target *target) {
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
@@ -66,11 +68,11 @@ QR* generate_qr(const int version, const char *text) {
     fill_meat(qr, &stream);
 
     //mask
-    mask(qr); //currently hard coded to mask 0 (0b000)
+    uint8_t best_mask_id = apply_best_mask(qr, target);
 
     //format strips
     clear_stream(&stream);
-    stream = encode_format(0x02, 0x00); //hard coded H (0b10) and mask 0 (0b000)
+    stream = encode_format(0x02, best_mask_id); //hard coded H (0b10)
     fill_format(qr, &stream);
 
     //version areas
@@ -409,20 +411,77 @@ static void fill_meat(QR *qr, Bitstream *stream) {
 }
 
 
+//https://www.thonky.com/qr-code-tutorial/mask-patterns
+static bool mask_condition_0(int r, int c) { return (r + c) % 2 == 0; }
+static bool mask_condition_1(int r, int c) { return r % 2 == 0; }
+static bool mask_condition_2(int r, int c) { return c % 3 == 0; }
+static bool mask_condition_3(int r, int c) { return (r + c) % 3 == 0; }
+static bool mask_condition_4(int r, int c) { return ((r / 2) + (c / 3)) % 2 == 0; }
+static bool mask_condition_5(int r, int c) { return ((r * c) % 2) + ((r * c) % 3) == 0; }
+static bool mask_condition_6(int r, int c) { return ( ((r * c) % 2) + ((r * c) % 3) ) % 2 == 0; }
+static bool mask_condition_7(int r, int c) { return ( ((r + c) % 2) + ((r * c) % 3) ) % 2 == 0; }
+
+static bool (* const MASK_COND[8])(int, int) = {
+    mask_condition_0,
+    mask_condition_1,
+    mask_condition_2,
+    mask_condition_3,
+    mask_condition_4,
+    mask_condition_5,
+    mask_condition_6,
+    mask_condition_7
+};
+
 /**
  * @brief Apply mask. Currently hard coded to mask 0b000
+ * @param pattern_id    Mask pattern 3 bit ID (0-7)
  */
-static void mask(QR *qr) {
+static void apply_mask(QR *qr, uint8_t pattern_id) {
+    if (pattern_id < 0 || pattern_id > 7) return;
+
+    bool (*should_flip)(int, int) = MASK_COND[pattern_id];
+    if (!should_flip) return; //safety check but shouldn't hit
+
     for (int r = 0; r < qr->size; r++) {
         for (int c = 0; c < qr->size; c++) {
-            if (!is_reserved(qr, r, c) && ((r + c) % 2 == 0)) {
-                uint8_t flipped = get_pixel(qr, r, c) ^ 0x01;
-                set_pixel(qr, r, c, flipped);
+            if (!is_reserved(qr, r, c) && should_flip(r, c)) {
+                uint8_t flipped_pixel = get_pixel(qr, r, c) ^ 0x01;
+                set_pixel(qr, r, c, flipped_pixel);
             }
         }
     }
 }
 
+/**
+ * @brief Apply best mask.
+ * @retval Pattern ID of the best mask
+ */
+static uint8_t apply_best_mask(QR *qr, Target *target) {
+    for (int pattern_id = 0; pattern_id < 8; pattern_id++) {
+        int penalty = 0;
+        int penalty_count = 0;
+        int pixel_count = 0;
+
+        apply_mask(qr, pattern_id);
+
+        for (int r = 0; r < qr->size; r++) {
+            for (int c = 0; c < qr->size; c++) {
+                if (is_reserved(qr, r, c)) continue;
+
+                if (get_pixel(qr, r, c) != get_target(target, r, c)) {
+                    penalty += get_score(target, r, c);
+                    penalty_count++;
+                }
+
+                pixel_count++;
+            }
+        }
+
+        printf("Mask ID %d total penalty and number of penalties: %d, %d, %d pixels\n", pattern_id, penalty, penalty_count, pixel_count);
+
+        apply_mask(qr, pattern_id); //undo the mask for the next round
+    }
+}
 
 /**
  * @brief Fill in the format strips.

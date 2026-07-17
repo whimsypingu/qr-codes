@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     Target *target = build_target(version, "logo.png");
 
     //encode into bitstream
-    QR *qr = generate_qr(version, text);
+    QR *qr = generate_qr(version, text, target);
 
     print_canvas(qr, target);
 
