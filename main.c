@@ -3,6 +3,9 @@
 #include "canvas.h"
 #include "encode.h"
 
+#define STBI_ONLY_PNG
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -29,6 +32,28 @@ int main(int argc, char *argv[]) {
 
     //memory management
     free_qr(qr);
+
+
+    //toying
+    int width, height, n;
+    unsigned char *matrix = stbi_load("logo.png", &width, &height, &n, 1);
+    
+    if (matrix == NULL) {
+        printf("Error: Could not load the image.\n");
+        return 1;
+    }
+
+    printf("Image loaded successfully!\n");
+    printf("Dimensions: %d x %d\n", width, height);
+    printf("Original file had %d channels.\n", n);
+
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            unsigned char pixel = matrix[(y * width) + x];
+            printf("%02x", pixel);
+        }
+        printf("\n");
+    }
 
     return 0;
 }
