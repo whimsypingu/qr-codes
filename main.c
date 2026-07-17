@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "canvas.h"
 #include "encode.h"
 #include "target.h"
+#include "canvas.h"
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -28,7 +28,8 @@ int main(int argc, char *argv[]) {
 
     //encode into bitstream
     QR *qr = generate_qr(version, text);
-    print_canvas(qr);
+
+    print_canvas(qr, target);
 
     //memory management
     free_target(target);

@@ -5,9 +5,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define WHITE 0
-#define BLACK 1
-
 typedef struct {
     int version;
     int size;
@@ -23,7 +20,8 @@ void set_pixel(QR *qr, int r, int c, uint8_t color);
 uint8_t get_pixel(const QR *qr, int r, int c);
 void set_reserved(QR *qr, int r, int c, bool val);
 bool is_reserved(const QR *qr, int r, int c);
-void print_canvas(const QR *qr);
+
+void print_canvas(const QR *qr, Target *target);
 void print_reserved(const QR *qr);
 
 #endif

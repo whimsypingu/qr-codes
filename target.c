@@ -2,6 +2,7 @@
 * INCLUDES
 *----------------------------------------------------*/
 
+#include "constants.h"
 #include "target.h"
 
 #include "stb_image.h"
@@ -59,6 +60,34 @@ void free_target(Target *target) {
         free(target->score);
         free(target);
     }
+}
+
+/**
+ * @brief Gets the pixel value at the canvas.
+ * @param target    Pointer to Target
+ * @param r         Row
+ * @param c         Column
+ * @retval Black/white
+ */
+uint8_t get_target(const Target *target, int r, int c) {
+    if (r >= 0 && r < target->size && c >= 0 && c < target->size) {
+        return target->canvas[r * target->size + c];
+    }
+    return WHITE;
+}
+
+/**
+ * @brief Gets the score of a pixel.
+ * @param target    Pointer to Target
+ * @param r         Row
+ * @param c         Column
+ * @retval Black/white
+ */
+uint8_t get_score(const Target *target, int r, int c) {
+    if (r >= 0 && r < target->size && c >= 0 && c < target->size) {
+        return target->score[r * target->size + c];
+    }
+    return 0;
 }
 
 

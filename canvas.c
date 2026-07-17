@@ -3,9 +3,11 @@
 *----------------------------------------------------*/
 #include <stdlib.h>
 #include <math.h>
-#include "canvas.h"
+
+#include "constants.h"
 #include "encode.h"
 #include "target.h"
+#include "canvas.h"
 
 #define QUIET_ZONE_PADDING 4
 
@@ -155,7 +157,7 @@ bool is_reserved(const QR *qr, int r, int c) {
  * @param qr    Pointer to QR
  * @retval None
  */
-void print_canvas(const QR *qr) {
+void print_canvas(const QR *qr, Target *target) {
     //top quiet zone
     for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
         for (int j = 0; j < qr->size + (2 * QUIET_ZONE_PADDING); j++) {
@@ -172,7 +174,16 @@ void print_canvas(const QR *qr) {
 
         //canvas
         for (int c = 0; c < qr->size; c++) {
-            printf(get_pixel(qr, r, c) == WHITE ? "██" : "  ");
+            uint8_t pixel = get_pixel(qr, r, c);
+
+            uint8_t expected_pixel = get_target(target, r, c);
+            uint8_t score = get_score(target, r, c);
+
+            if (score > 0 && pixel != expected_pixel) {
+                printf("XX");
+            } else {
+                printf(pixel == WHITE ? "██" : "  ");
+            }
         }
 
         //right quiet zone
