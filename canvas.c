@@ -5,8 +5,10 @@
 #include <math.h>
 #include "canvas.h"
 #include "encode.h"
+#include "target.h"
 
 #define QUIET_ZONE_PADDING 4
+
 
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
@@ -82,6 +84,10 @@ QR* generate_qr(const int version, const char *text) {
         stream = encode_version(version);
         fill_version(qr, &stream);
     }
+    
+    //image processing
+    Target *target = build_target(qr->size, "logo.png");
+    free_target(target);
 
     return qr;
 }
