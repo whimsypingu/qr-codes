@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "canvas.h"
 #include "encode.h"
+#include "target.h"
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -22,13 +23,16 @@ int main(int argc, char *argv[]) {
 
     printf("Generating QR Code (Version %d) for text: \"%s\"\n\n", version, text);
     
+    //image processing
+    Target *target = build_target(version, "logo.png");
+
     //encode into bitstream
     QR *qr = generate_qr(version, text);
     print_canvas(qr);
 
     //memory management
+    free_target(target);
     free_qr(qr);
-
 
     return 0;
 }

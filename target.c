@@ -27,18 +27,22 @@ static void score(Target *target);
  * @param src       Image filename
  * @retval Target with pre-calculated expected pixel canvas and scores
  */
-Target* build_target(const int size, const char *src) {
+Target* build_target(const int version, const char *src) {
     Target *target = malloc(sizeof(Target));
 
-    //set the target size
+    //metadata and internal allocations
+    target->version = version;
+
+    int size = 21 + (version - 1) * 4;
     target->size = size;
     
-    //allocate target fields
     target->canvas = calloc(size * size, sizeof(uint8_t));
     target->score = calloc(size * size, sizeof(uint8_t));
 
+    //scale
     resize(target, src);
 
+    //scoring
     score(target);
 
     return target;

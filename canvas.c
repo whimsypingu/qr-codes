@@ -42,21 +42,14 @@ QR* generate_qr(const int version, const char *text) {
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
-    //calculate size dynamically
+    //metadata and internal allocations
     qr->version = version;
-    int s = 21 + (version - 1) * 4;
-    qr->size = s;
 
-    int total_pixels = s * s;
+    int size = 21 + (version - 1) * 4;
+    qr->size = size;
     
-    //allocate flat arrays
-    qr->canvas = calloc(total_pixels, sizeof(uint8_t));
-    qr->reserved = calloc(total_pixels, sizeof(bool));
-
-    if (!qr->canvas || !qr->reserved) {
-        free_qr(qr); //clean up
-        return NULL;
-    }
+    qr->canvas = calloc(size * size, sizeof(uint8_t));
+    qr->reserved = calloc(size * size, sizeof(bool));
 
     //build out initial functional elements
     set_position_squares(qr);
@@ -85,10 +78,6 @@ QR* generate_qr(const int version, const char *text) {
         fill_version(qr, &stream);
     }
     
-    //image processing
-    Target *target = build_target(qr->size, "logo.png");
-    free_target(target);
-
     return qr;
 }
 
