@@ -24,6 +24,12 @@ static void score(Target *target);
 * PUBLIC FUNCTIONS
 *====================================================*/
 
+/**
+ * @brief Constructs a Target struct that processes an image into the target size with scores
+ * @param size      Target size dimensions
+ * @param src       Image filename
+ * @retval Target with pre-calculated expected pixel canvas and scores
+ */
 Target* build_target(const int size, const char *src) {
     Target *target = malloc(sizeof(Target));
 
@@ -59,6 +65,9 @@ void free_target(Target *target) {
 * PRIVATE FUNCTIONS
 *====================================================*/
 
+/**
+ * @brief Grayscales and resizes a file image
+ */
 static void resize(Target *target, const char *src) {
     int width, height, n;
     uint8_t *src_img = stbi_load(src, &width, &height, &n, 1); //load in src image
@@ -73,13 +82,16 @@ static void resize(Target *target, const char *src) {
     stbi_image_free(src_img); //free now that we're done with loading the source
 }
 
-
+/**
+ * @brief Scores the pixels in the target image canvas based on nearness to edges
+ */
 static void score(Target *target) {
 
     //determine kernel width and height: value of 5 = 3x3 kernel
     int kernel_size = 5; //odd number
     int max_delta = kernel_size / 2;
 
+    //run a simple edge detection kernel across each pixel
     for (int y = 0; y < target->size; y++) {
         for (int x = 0; x < target->size; x++) {
             int pixel_index = (y * target->size) + x;
@@ -114,7 +126,7 @@ static void score(Target *target) {
         }
     }
 
-    //threshold
+    //preview thresholded image canvas and scores
     for (int y = 0; y < target->size; y++) {
         for (int x = 0; x < target->size; x++) {
             uint8_t pixel = target->canvas[(y * target->size) + x];
@@ -125,6 +137,8 @@ static void score(Target *target) {
                 printf("  ");
             }
         }
+
+        //scores
         for (int x = 0; x < target->size; x++) {
             uint8_t pixel = target->score[(y * target->size) + x];
 
