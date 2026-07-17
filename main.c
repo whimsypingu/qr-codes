@@ -66,7 +66,13 @@ int main(int argc, char *argv[]) {
     for (int y = 0; y < target_height; y++) {
         for (int x = 0; x < target_width; x++) {
             unsigned char pixel = target_matrix[(y * target_width) + x];
-            printf("%02x", pixel);
+
+            if (pixel > 0x7f) {
+                printf("██");
+            } else {
+                printf("  ");
+            }
+            // printf("%02x", pixel);
         }
         printf("\n");
     }
