@@ -179,8 +179,10 @@ void print_canvas(const QR *qr, Target *target) {
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
 
-            if (score > 0 && pixel != expected_pixel) {
-                printf("XX");
+            if (pixel != expected_pixel && !is_reserved(qr, r, c)) {
+                // printf("%02x", score);
+                printf("%02x", expected_pixel);
+                // printf(expected_pixel == WHITE ? "██" : "  ");
             } else {
                 printf(pixel == WHITE ? "██" : "  ");
             }

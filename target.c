@@ -71,7 +71,8 @@ void free_target(Target *target) {
  */
 uint8_t get_target(const Target *target, int r, int c) {
     if (r >= 0 && r < target->size && c >= 0 && c < target->size) {
-        return target->canvas[r * target->size + c];
+        uint8_t pixel = target->canvas[r * target->size + c];
+        return (pixel > 0x7f ? WHITE : BLACK);
     }
     return WHITE;
 }
