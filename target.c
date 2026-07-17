@@ -17,7 +17,7 @@
 *----------------------------------------------------*/
 
 static void resize(Target *target, const char *src);
-
+static void score(Target *target);
 
 
 /*====================================================
@@ -36,11 +36,13 @@ Target* build_target(const int size, const char *src) {
 
     resize(target, src);
 
+    score(target);
+
     return target;
 }
 
 /**
- * @brief Frees memory.
+ * @brief Frees memory. 
  * @param target Pointer to Target
  * @retval None
  */
@@ -60,23 +62,6 @@ void free_target(Target *target) {
 static void resize(Target *target, const char *src) {
     int width, height, n;
     uint8_t *src_img = stbi_load(src, &width, &height, &n, 1); //load in src image
-    
-    // if (matrix == NULL) {
-    //     printf("Error: Could not load the image.\n");
-    //     return 1;
-    // }
-
-    // printf("Image loaded successfully!\n");
-    // printf("Dimensions: %d x %d\n", width, height);
-    // printf("Original file had %d channels.\n", n);
-
-    // for (int y = 0; y < height; y++) {
-    //     for (int x = 0; x < width; x++) {
-    //         unsigned char pixel = matrix[(y * width) + x];
-    //         printf("%02x", pixel);
-    //     }
-    //     printf("\n");
-    // }
 
     //resize
     stbir_resize_uint8_srgb(
@@ -86,6 +71,48 @@ static void resize(Target *target, const char *src) {
     );
 
     stbi_image_free(src_img); //free now that we're done with loading the source
+}
+
+
+static void score(Target *target) {
+
+    //determine kernel width and height: value of 5 = 3x3 kernel
+    int kernel_size = 5; //odd number
+    int max_delta = kernel_size / 2;
+
+    for (int y = 0; y < target->size; y++) {
+        for (int x = 0; x < target->size; x++) {
+            int pixel_index = (y * target->size) + x;
+            uint8_t pixel = target->canvas[pixel_index];
+
+            int neighbor_diff = 0;
+            int neighbor_count = 0;
+
+            //loop through each neighbor pixel in a 3x3 kernel
+            for (int dy = -max_delta; dy <= max_delta; dy++) {
+                for (int dx = -max_delta; dx <= max_delta; dx++) {
+                    if (dx == 0 && dy == 0) continue; //skip center pixel
+
+                    //neighbor pixel coordinates
+                    int nx = x + dx;
+                    int ny = y + dy;
+
+                    //skip if out of bounds
+                    if (nx >= 0 && nx < target->size && ny >= 0 && ny < target->size) {
+                        int neighbor_index = (ny * target->size) + nx;
+                        uint8_t neighbor = target->canvas[neighbor_index];
+
+                        neighbor_diff += abs(pixel - neighbor);
+                        neighbor_count++;
+                    }
+                }
+            }
+
+            int average_diff = neighbor_diff / neighbor_count; //guaranteed to fit uint8_t, and truncates to int
+
+            target->score[pixel_index] = average_diff;
+        }
+    }
 
     //threshold
     for (int y = 0; y < target->size; y++) {
@@ -98,8 +125,16 @@ static void resize(Target *target, const char *src) {
                 printf("  ");
             }
         }
+        for (int x = 0; x < target->size; x++) {
+            uint8_t pixel = target->score[(y * target->size) + x];
+
+            if (pixel > 60) {
+                printf("██");
+            } else {
+                printf("%02x", pixel);
+            }
+        }
         printf("\n");
     }
-
 
 }
