@@ -63,8 +63,12 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     reserve_format_strips(qr); //reserve areas for now, no placement
     reserve_version_areas(qr);
 
-    //populate with data
-    Bitstream stream = encode_meat(version, text);
+    //initial encoding and processing
+    RS_Block* blocks = make_blocks(version, text);
+    process_blocks(version, blocks);
+    Bitstream stream = interleave_blocks(version, blocks);
+
+    // Bitstream stream = encode_meat(version, text);
     fill_meat(qr, &stream);
 
     //mask
@@ -181,13 +185,22 @@ void print_canvas(const QR *qr, Target *target) {
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
 
-            if (pixel != expected_pixel && !is_reserved(qr, r, c)) {
-                // printf("%02x", score);
-                printf("%02x", expected_pixel);
-                // printf(expected_pixel == WHITE ? "██" : "  ");
+            //debug
+            if (pixel != BLACK && pixel != WHITE) {
+                printf("%02x", pixel);
             } else {
                 printf(pixel == WHITE ? "██" : "  ");
             }
+
+            //debug
+            // if (pixel != expected_pixel && !is_reserved(qr, r, c)) {
+            //     // printf("%02x", score);
+            //     // printf("%02x", expected_pixel);
+            //     printf(pixel == WHITE ? "██" : "  ");
+            //     // printf(expected_pixel == WHITE ? "██" : "  ");
+            // } else {
+            //     printf(pixel == WHITE ? "██" : "  ");
+            // }
         }
 
         //right quiet zone
@@ -378,11 +391,13 @@ static void reserve_version_areas(QR *qr) {
  * @brief Fills in non-reserved area of the canvas with a given Bitstream.
  */
 static void fill_meat(QR *qr, Bitstream *stream) {
+    int byte_index = 0;
     int bit_index = 0;
 
     bool moving_up = true;
     for (int col = qr->size - 1; col > 0; col -= 2) {
 
+        //skip 7th column due to vertical timing strip
         if (col == 6) {
             col--;
         }
@@ -396,7 +411,21 @@ static void fill_meat(QR *qr, Bitstream *stream) {
                 int c = col - i;
 
                 if (!is_reserved(qr, r, c)) {
-                    set_pixel(qr, r, c, read_bit(stream, bit_index++));
+                    set_pixel(qr, r, c, read_bit(stream, bit_index));
+
+                    // //debug
+                    // if (stream->data[byte_index] == 0xFE || stream->data[byte_index] == 0xED) { //(stream->data[byte_index] == 0xEC || stream->data[byte_index] == 0x11) {
+                    //     set_pixel(qr, r, c, stream->data[byte_index]); //debug set the single pixel to the entire hex value of the byte
+                    // } else {
+                    //     set_pixel(qr, r, c, read_bit(stream, bit_index));
+                    // }
+
+                    bit_index++;
+
+                    //track byte
+                    if (bit_index % 8 == 0) {
+                        byte_index++;
+                    }
                 }
             }
         }
@@ -457,10 +486,12 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
  * @retval Pattern ID of the best mask
  */
 static uint8_t apply_best_mask(QR *qr, Target *target) {
+    uint8_t best_mask = 0;
+    int best_penalty = 0xffff;
+
     for (int pattern_id = 0; pattern_id < 8; pattern_id++) {
         int penalty = 0;
         int penalty_count = 0;
-        int pixel_count = 0;
 
         apply_mask(qr, pattern_id);
 
@@ -472,15 +503,16 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
                     penalty += get_score(target, r, c);
                     penalty_count++;
                 }
-
-                pixel_count++;
             }
         }
 
-        printf("Mask ID %d total penalty and number of penalties: %d, %d, %d pixels\n", pattern_id, penalty, penalty_count, pixel_count);
+        printf("Mask ID %d total penalty and number of penalties: %d, %d\n", pattern_id, penalty, penalty_count);
 
         apply_mask(qr, pattern_id); //undo the mask for the next round
     }
+
+    apply_mask(qr, 0);
+    return 0;
 }
 
 /**
