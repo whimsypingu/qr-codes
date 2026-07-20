@@ -31,6 +31,8 @@ static uint8_t apply_best_mask(QR *qr, Target *target);
 static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
 
+static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
+
 
 /*====================================================
 * PUBLIC FUNCTIONS
@@ -64,19 +66,22 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     reserve_version_areas(qr);
 
     //initial encoding and processing
-    RS_Block* blocks = make_blocks(version, text);
-    process_blocks(version, blocks);
-    Bitstream stream = interleave_blocks(version, blocks);
+    const RS_Block_Info *info = get_block_info(version, 'H'); //hard coded H
 
-    // Bitstream stream = encode_meat(version, text);
-    fill_meat(qr, &stream);
+    RS_Block *blocks = make_blocks(info, text);
+    process_blocks(info, blocks);
+
+
+    process_metadata(qr, target, info, blocks);
+    // Bitstream stream = interleave_blocks(version, blocks);
+
+    // fill_meat(qr, &stream);
 
     //mask
     uint8_t best_mask_id = apply_best_mask(qr, target);
 
     //format strips
-    clear_stream(&stream);
-    stream = encode_format(0x02, best_mask_id); //hard coded H (0b10)
+    Bitstream stream = encode_format(0x02, best_mask_id); //hard coded H (0b10)
     fill_format(qr, &stream);
 
     //version areas
@@ -237,6 +242,14 @@ void print_reserved(const QR *qr) {
 /*====================================================
 * PRIVATE FUNCTIONS
 *====================================================*/
+
+/**
+ * @brief Calculate the flattened index given a row and column.
+ */
+static int translate(QR *qr, int r, int c) {
+    if (r < 0 || r >= qr->size || c < 0 || c >= qr->size) return 0;
+    return (r * qr->size) + c;
+}
 
 /**
  * @brief Puts a 7x7 position square using the top left corner as the starting point. Includes 9x9 padding space. Marks reserved.
@@ -514,6 +527,63 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
     apply_mask(qr, 0);
     return 0;
 }
+
+
+/**
+ * @brief Prepare metadata
+ */
+static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
+    int total_required_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_required_data_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
+    int total_required_ec_bytes = (info->ec_codewords * total_required_blocks);
+
+    BitOrigin *interleave_map = interleave_blocks(info, blocks);
+
+    //track
+    int map_index = 0;
+
+    //snake placement logic
+    bool moving_up = true;
+    for (int col = qr->size - 1; col > 0; col -= 2) {
+
+        //skip 7th column due to vertical timing strip
+        if (col == 6) {
+            col--;
+        }
+
+        int row_start = moving_up ? (qr->size - 1) : 0;
+        int row_end = moving_up ? -1 : qr->size;
+        int row_step = moving_up ? -1 : 1;
+
+        for (int r = row_start; r != row_end; r += row_step) {
+            for (int i = 0; i <= 1; i++) {
+                int c = col - i;
+
+                if (!is_reserved(qr, r, c)) {
+
+                    //we've landed at the next available pixel spot at this point
+                    qr->canvas[translate(qr, r, c)] = interleave_map[map_index++].value;
+
+
+                    // set_pixel(qr, r, c, read_bit(stream, bit_index));
+
+                    // //debug
+                    // if (stream->data[byte_index] == 0xFE || stream->data[byte_index] == 0xED) { //(stream->data[byte_index] == 0xEC || stream->data[byte_index] == 0x11) {
+                    //     set_pixel(qr, r, c, stream->data[byte_index]); //debug set the single pixel to the entire hex value of the byte
+                    // } else {
+                    //     set_pixel(qr, r, c, read_bit(stream, bit_index));
+                    // }
+                }
+            }
+        }
+
+        moving_up = !moving_up;
+    }
+
+    free(interleave_map);
+    
+}
+
 
 /**
  * @brief Fill in the format strips.

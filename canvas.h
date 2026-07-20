@@ -10,6 +10,7 @@ typedef struct {
     int size;
     uint8_t *canvas;
     bool *reserved;
+    BitOrigin *map;
 } QR;
 
 QR* generate_qr(const int version, const char *text, Target *target);

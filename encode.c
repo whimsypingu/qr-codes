@@ -25,7 +25,6 @@ static uint8_t GF_LOG[256];
 *----------------------------------------------------*/
 
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
-static const RS_Block_Info* get_block_info(int version, char ec_level);
 static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
 
 static void init_gf_tables();
@@ -42,114 +41,135 @@ static uint32_t bch(uint32_t data, uint32_t g, int num_data_bits, int num_ec_bit
 * PUBLIC FUNCTIONS
 *====================================================*/
 
-/**
- * @brief Encodes text into a QR ready Bitstream using byte-encoding.
- * @param version   Version number
- * @param text      Text to encode
- * @retval Bitstream of bits ready for processing.
- */
-Bitstream encode_meat(const int version, const char *text) {
-    Bitstream stream = { .bit_count = 0, .data = {0} };
+// /**
+//  * @brief Encodes text into a QR ready Bitstream using byte-encoding.
+//  * @param version   Version number
+//  * @param text      Text to encode
+//  * @retval Bitstream of bits ready for processing.
+//  */
+// Bitstream encode_meat(const int version, const char *text) {
+//     Bitstream stream = { .bit_count = 0, .data = {0} };
 
-    //byte encoding mode
-    append_bits(&stream, 0x04, 4);
+//     //byte encoding mode
+//     append_bits(&stream, 0x04, 4);
 
-    //text length information
-    //https://www.thonky.com/qr-code-tutorial/data-encoding
-    int text_len = strlen(text);
-    if (version <= 9) {
-        append_bits(&stream, text_len, 8);
-    } else {
-        append_bits(&stream, text_len, 16);
-    }
+//     //text length information
+//     //https://www.thonky.com/qr-code-tutorial/data-encoding
+//     int text_len = strlen(text);
+//     if (version <= 9) {
+//         append_bits(&stream, text_len, 8);
+//     } else {
+//         append_bits(&stream, text_len, 16);
+//     }
 
-    //each character
-    for (int i = 0; i < text_len; i++) {
-        append_bits(&stream, (unsigned char)text[i], 8);
-    }
+//     //each character
+//     for (int i = 0; i < text_len; i++) {
+//         append_bits(&stream, (unsigned char)text[i], 8);
+//     }
 
-    //terminator
-    append_bits(&stream, 0x00, 4);
+//     //terminator
+//     append_bits(&stream, 0x00, 4);
 
-    //calculate total capacity target
-    const RS_Block_Info *info = get_block_info(version, 'H');
+//     //calculate total capacity target
+//     const RS_Block_Info *info = get_block_info(version, 'H');
 
-    int total_required_blocks = (info->g1_blocks + info->g2_blocks);
-    int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
+//     int total_required_blocks = (info->g1_blocks + info->g2_blocks);
+//     int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
 
-    int padding_bytes = 0; //even for 0xEC, odd for 0x11
-    while (stream.bit_count < total_required_bytes * 8) {
-        if (padding_bytes++ % 2 == 0) {
-            append_bits(&stream, 0xEC, 8);
-        } else {
-            append_bits(&stream, 0x11, 8);
-        }
-    }
+//     int padding_bytes = 0; //even for 0xEC, odd for 0x11
+//     while (stream.bit_count < total_required_bytes * 8) {
+//         if (padding_bytes++ % 2 == 0) {
+//             append_bits(&stream, 0xEC, 8);
+//         } else {
+//             append_bits(&stream, 0x11, 8);
+//         }
+//     }
     
-    //partition
-    RS_Block *blocks = partition_blocks(&stream, info);
+//     //partition
+//     RS_Block *blocks = partition_blocks(&stream, info);
 
-    //math
-    init_gf_tables();
-    uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
+//     //math
+//     init_gf_tables();
+//     uint8_t *g = calculate_generator_polynomial(blocks[0].ec_len);
 
-    for (int b = 0; b < total_required_blocks; b++) {
-        generate_block_ec(&blocks[b], g);
-    }
+//     for (int b = 0; b < total_required_blocks; b++) {
+//         generate_block_ec(&blocks[b], g);
+//     }
 
-    //reset stream and build interleaved data stream
-    clear_stream(&stream);
+//     //reset stream and build interleaved data stream
+//     clear_stream(&stream);
 
-    //round robin style bytes from the data blocks
-    for (int i = 0; i < max_int(info->g1_data_bytes, info->g2_data_bytes); i++) {
-        for (int b = 0; b < total_required_blocks; b++) {
+//     //round robin style bytes from the data blocks
+//     for (int i = 0; i < max_int(info->g1_data_bytes, info->g2_data_bytes); i++) {
+//         for (int b = 0; b < total_required_blocks; b++) {
 
-            if (i >= blocks[b].data_len) continue;
+//             if (i >= blocks[b].data_len) continue;
 
-            // append_bits(&stream, blocks[b].data[i], 8);
+//             // append_bits(&stream, blocks[b].data[i], 8);
 
-            //debugging
-            if (i == 0 && b == 4) {
-                append_bits(&stream, 0x00FE, 8);
-            } else {
-                append_bits(&stream, blocks[b].data[i], 8);
-            }
-        }
-    }
+//             //debugging
+//             if (i == 0 && b == 4) {
+//                 append_bits(&stream, 0x00FE, 8);
+//             } else {
+//                 append_bits(&stream, blocks[b].data[i], 8);
+//             }
+//         }
+//     }
 
-    //round robin style bytes from the error correction parts of the blocks
-    for (int i = 0; i < info->ec_codewords; i++) {
-        for (int b = 0; b < total_required_blocks; b++) {
-            // append_bits(&stream, blocks[b].ec[i], 8);
+//     //round robin style bytes from the error correction parts of the blocks
+//     for (int i = 0; i < info->ec_codewords; i++) {
+//         for (int b = 0; b < total_required_blocks; b++) {
+//             // append_bits(&stream, blocks[b].ec[i], 8);
 
-            //debugging
-            if (blocks[b].ec[i] == 0x00ED) {
-                append_bits(&stream, 0x00DC, 8);
-            }
-            else if (b == 4) {
-                append_bits(&stream, 0x00ED, 8);
-            } else {
-                append_bits(&stream, blocks[b].ec[i], 8);
-            }
-        }
-    }
+//             //debugging
+//             if (blocks[b].ec[i] == 0x00ED) {
+//                 append_bits(&stream, 0x00DC, 8);
+//             }
+//             else if (b == 4) {
+//                 append_bits(&stream, 0x00ED, 8);
+//             } else {
+//                 append_bits(&stream, blocks[b].ec[i], 8);
+//             }
+//         }
+//     }
 
-    //memory management
-    free(blocks);
-    free(g);
+//     //memory management
+//     free(blocks);
+//     free(g);
 
-    return stream;
-}
+//     return stream;
+// }
 
 
 ////////////////////////////
+
+/**
+ * @brief Get the block info given version and error correction level.
+ * @param version       Version number
+ * @param ec_level      Error correction level
+ * @retval Info about the blocks for this version and ec level
+ */
+const RS_Block_Info* get_block_info(int version, char ec_level) {
+    int table_len = sizeof(RS_BLOCK_TABLE) / sizeof(RS_BLOCK_TABLE[0]);
+
+    for (int i = 0; i < table_len; i++) {
+        if (RS_BLOCK_TABLE[i].version == version && RS_BLOCK_TABLE[i].ec_level == ec_level) {
+            return &RS_BLOCK_TABLE[i];
+        }
+    }
+
+    printf("Couldn't find block info for version %d and error correction level %c.\n", version, ec_level);
+    return NULL; //incomplete table entries
+}
+
+
 /**
  * @brief Encodes text into an array of blocks. Does not do error correction processing.
- * @param version   Version number
+ * @param info      Block info
  * @param text      Text to encode
  * @retval Processed blocks.
  */
-RS_Block* make_blocks(const int version, const char *text) {
+RS_Block* make_blocks(const RS_Block_Info *info, const char *text) {
     Bitstream stream = { .bit_count = 0, .data = {0} };
 
     //byte encoding mode
@@ -158,7 +178,7 @@ RS_Block* make_blocks(const int version, const char *text) {
     //text length information
     //https://www.thonky.com/qr-code-tutorial/data-encoding
     int text_len = strlen(text);
-    if (version <= 9) {
+    if (info->version <= 9) {
         append_bits(&stream, text_len, 8);
     } else {
         append_bits(&stream, text_len, 16);
@@ -173,7 +193,6 @@ RS_Block* make_blocks(const int version, const char *text) {
     append_bits(&stream, 0x00, 4);
 
     //calculate total capacity target
-    const RS_Block_Info *info = get_block_info(version, 'H'); //hard coded H
     int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
 
     int padding_bytes = 0; //even for 0xEC, odd for 0x11
@@ -193,13 +212,12 @@ RS_Block* make_blocks(const int version, const char *text) {
 
 /**
  * @brief Error correct bytes are calculated and put in-place.
- * @param version   Version number
+ * @param info      Block info
  * @param blocks    Array of blocks
  * @retval None
  */
-void process_blocks(const int version, RS_Block* blocks) {
+void process_blocks(const RS_Block_Info *info, RS_Block *blocks) {
     //calculate total capacity target
-    const RS_Block_Info *info = get_block_info(version, 'H'); //hard coded H
     int total_required_blocks = (info->g1_blocks + info->g2_blocks);
 
     //math
@@ -209,6 +227,8 @@ void process_blocks(const int version, RS_Block* blocks) {
     for (int b = 0; b < total_required_blocks; b++) {
         generate_block_ec(&blocks[b], g);
     }
+
+    free(g);
 }
 
 /**
@@ -217,30 +237,56 @@ void process_blocks(const int version, RS_Block* blocks) {
  * @param blocks    Array of blocks
  * @retval Bitstream of bits ready for processing.
  */
-Bitstream interleave_blocks(const int version, RS_Block* blocks) {
-    const RS_Block_Info *info = get_block_info(version, 'H'); //hard coded H
+BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
     int total_required_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_required_blocks * info->ec_codewords);
 
-    Bitstream stream = { .bit_count = 0, .data = {0} };
+    BitOrigin *map = malloc(total_required_bytes * 8 * sizeof(BitOrigin));
+    int map_index = 0;
 
     //round robin style bytes from the data blocks
     for (int i = 0; i < max_int(info->g1_data_bytes, info->g2_data_bytes); i++) {
         for (int b = 0; b < total_required_blocks; b++) {
 
-            if (i >= blocks[b].data_len) continue;
+            if (i >= blocks[b].data_len) continue; //end of block check
 
-            append_bits(&stream, blocks[b].data[i], 8);
+            //process the byte bit by bit, MSB to LSB
+            for (int bit = 0; bit < 8; bit++) {
+                uint8_t bit_val = (blocks[b].data[i] >> (7 - bit)) & 0x01;
+                
+                map[map_index] = (BitOrigin){
+                    .value = bit_val,
+                    .block_index = b,
+                    .is_data = true,
+                    .byte_index = i,
+                    .bit_offset = (7 - bit)
+                };
+                map_index++;
+            }
         }
     }
 
     //round robin style bytes from the error correction parts of the blocks
     for (int i = 0; i < info->ec_codewords; i++) {
         for (int b = 0; b < total_required_blocks; b++) {
-            append_bits(&stream, blocks[b].ec[i], 8);
+
+            //process the byte bit by bit, MSB to LSB
+            for (int bit = 0; bit < 8; bit++) {
+                uint8_t bit_val = (blocks[b].ec[i] >> (7 - bit)) & 0x01;
+                
+                map[map_index] = (BitOrigin){
+                    .value = bit_val,
+                    .block_index = b,
+                    .is_data = false,
+                    .byte_index = i,
+                    .bit_offset = (7 - i)
+                };
+                map_index++;
+            }
         }
     }
 
-    return stream;
+    return map; //free this outside
 }
 
 
@@ -351,22 +397,6 @@ static void append_bits(Bitstream *stream, uint32_t value, int num_bits) {
 
         stream->bit_count++;
     }
-}
-
-/**
- * @brief Get the block info given version and error correction level.
- */
-static const RS_Block_Info* get_block_info(int version, char ec_level) {
-    int table_len = sizeof(RS_BLOCK_TABLE) / sizeof(RS_BLOCK_TABLE[0]);
-
-    for (int i = 0; i < table_len; i++) {
-        if (RS_BLOCK_TABLE[i].version == version && RS_BLOCK_TABLE[i].ec_level == ec_level) {
-            return &RS_BLOCK_TABLE[i];
-        }
-    }
-
-    printf("Couldn't find block info for version %d and error correction level %c.\n", version, ec_level);
-    return NULL; //incomplete table entries
 }
 
 /**
