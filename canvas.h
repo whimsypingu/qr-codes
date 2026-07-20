@@ -17,9 +17,6 @@ QR* generate_qr(const int version, const char *text, Target *target);
 void free_qr(QR *qr);
 
 //helper functions
-void set_reserved(QR *qr, int r, int c, bool val);
-bool is_reserved(const QR *qr, int r, int c);
-
 void print_canvas(const QR *qr, Target *target);
 void print_reserved(const QR *qr);
 

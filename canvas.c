@@ -109,34 +109,6 @@ void free_qr(QR *qr) {
 }
 
 /**
- * @brief Sets a reserved spot.
- * @param qr    Pointer to QR
- * @param r     Row
- * @param c     Column
- * @param val   True/false
- * @retval None
- */
-void set_reserved(QR *qr, int r, int c, bool val) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        qr->reserved[r * qr->size + c] = val;
-    }
-}
-
-/**
- * @brief Checks if spot is reserved.
- * @param qr    Pointer to QR
- * @param r     Row
- * @param c     Column
- * @retval True/false
- */
-bool is_reserved(const QR *qr, int r, int c) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        return qr->reserved[r * qr->size + c];
-    }
-    return false;
-}
-
-/**
  * @brief Print canvas matrix.
  * @param qr    Pointer to QR
  * @retval None
@@ -205,7 +177,7 @@ void print_canvas(const QR *qr, Target *target) {
 void print_reserved(const QR *qr) {
     for (int r = 0; r < qr->size; r++) {
         for (int c = 0; c < qr->size; c++) {
-            printf(!is_reserved(qr, r, c) ? "██" : "  ");
+            printf(!qr->reserved[translate(qr, r, c)] ? "██" : "  ");
         }
         printf("\n");
     }
@@ -241,7 +213,7 @@ static void position_square(QR *qr, int start_row, int start_col) {
             if (((r == 0 || r == 6 || c == 0 || c == 6) && (r != -1 && r != 7 && c != -1 && c != 7)) || (r >= 2 && r <= 4 && c >=2 && c <= 4)) {
                 qr->canvas[translate(qr, target_row, target_col)] = BLACK;
             }
-            set_reserved(qr, target_row, target_col, true);
+            qr->reserved[translate(qr, target_row, target_col)] = true;
         }
     }
 }
@@ -265,7 +237,7 @@ static void alignment_square(QR *qr, int start_row, int start_col) {
             int target_row = start_row + r;
             int target_col = start_col + c;
 
-            if (is_reserved(qr, target_row, target_col)) {
+            if (qr->reserved[translate(qr, target_row, target_col)]) {
                 return;
             }
         }
@@ -281,7 +253,7 @@ static void alignment_square(QR *qr, int start_row, int start_col) {
             if (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0)) {
                 qr->canvas[translate(qr, target_row, target_col)] = BLACK;
             }
-            set_reserved(qr, target_row, target_col, true);
+            qr->reserved[translate(qr, target_row, target_col)] = true;
         }
     }
 }
@@ -337,8 +309,8 @@ static void set_timing_strips(QR *qr) {
             qr->canvas[translate(qr, i, 6)] = BLACK;
             qr->canvas[translate(qr, 6, i)] = BLACK;
         }
-        set_reserved(qr, i, 6, true);
-        set_reserved(qr, 6, i, true);
+        qr->reserved[translate(qr, i, 6)] = true;
+        qr->reserved[translate(qr, 6, i)] = true;
     }
 }
 
@@ -347,13 +319,13 @@ static void set_timing_strips(QR *qr) {
  */
 static void reserve_format_strips(QR *qr) {
     for (int i = 0; i <= 8; i++) {
-        set_reserved(qr, 8, i, true); //top left format areas
-        set_reserved(qr, i, 8, true);
+        qr->reserved[translate(qr, 8, i)] = true; //top left format areas
+        qr->reserved[translate(qr, i, 8)] = true;
     }
 
     for (int i = qr->size - 8; i < qr->size; i++) {
-        set_reserved(qr, 8, i, true); //top right format area
-        set_reserved(qr, i, 8, true); //bottom left format area
+        qr->reserved[translate(qr, 8, i)] = true; //top right format area
+        qr->reserved[translate(qr, i, 8)] = true; //bottom left format area
     }
 }
 
@@ -367,8 +339,8 @@ static void reserve_version_areas(QR *qr) {
 
     for (int r = 0; r < 6; r++) {
         for (int c = qr->size - 11; c < qr->size - 8; c++) {
-            set_reserved(qr, r, c, true); //top right block
-            set_reserved(qr, c, r, true); //bottom left block
+            qr->reserved[translate(qr, r, c)] = true; //top right block
+            qr->reserved[translate(qr, c, r)] = true; //bottom left block
         }
     }
 }
@@ -408,7 +380,7 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
 
     for (int r = 0; r < qr->size; r++) {
         for (int c = 0; c < qr->size; c++) {
-            if (!is_reserved(qr, r, c) && should_flip(r, c)) {
+            if (!qr->reserved[translate(qr, r, c)] && should_flip(r, c)) {
                 uint8_t flipped_pixel = qr->canvas[translate(qr, r, c)] ^ 0x01;
                 qr->canvas[translate(qr, r, c)] = flipped_pixel;
             }
@@ -432,7 +404,7 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
 
         for (int r = 0; r < qr->size; r++) {
             for (int c = 0; c < qr->size; c++) {
-                if (is_reserved(qr, r, c)) continue;
+                if (qr->reserved[translate(qr, r, c)]) continue;
 
                 if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
                     penalty += get_score(target, r, c);
@@ -481,7 +453,7 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
             for (int i = 0; i <= 1; i++) {
                 int c = col - i;
 
-                if (!is_reserved(qr, r, c)) {
+                if (!qr->reserved[translate(qr, r, c)]) {
 
                     //we've landed at the next available pixel spot at this point
                     qr->canvas[translate(qr, r, c)] = interleave_map[map_index++].value;
