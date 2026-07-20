@@ -15,6 +15,8 @@
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
+static int translate(const QR *qr, int r, int c);
+
 static void position_square(QR *qr, int start_row, int start_col);
 static void set_position_squares(QR *qr);
 static void alignment_square(QR *qr, int start_row, int start_col);
@@ -23,7 +25,6 @@ static void set_alignment_squares(QR *qr);
 static void set_timing_strips(QR *qr);
 static void reserve_format_strips(QR *qr);
 static void reserve_version_areas(QR *qr);
-static void fill_meat(QR *qr, Bitstream *stream);
 
 static void apply_mask(QR *qr, uint8_t pattern_id);
 static uint8_t apply_best_mask(QR *qr, Target *target);
@@ -108,20 +109,6 @@ void free_qr(QR *qr) {
 }
 
 /**
- * @brief Gets the pixel value at the canvas.
- * @param qr    Pointer to QR
- * @param r     Row
- * @param c     Column
- * @retval Black/white
- */
-uint8_t get_pixel(const QR *qr, int r, int c) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        return qr->canvas[r * qr->size + c];
-    }
-    return WHITE;
-}
-
-/**
  * @brief Sets a reserved spot.
  * @param qr    Pointer to QR
  * @param r     Row
@@ -171,7 +158,7 @@ void print_canvas(const QR *qr, Target *target) {
 
         //canvas
         for (int c = 0; c < qr->size; c++) {
-            uint8_t pixel = get_pixel(qr, r, c);
+            uint8_t pixel = qr->canvas[translate(qr, r, c)];
 
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
@@ -232,7 +219,7 @@ void print_reserved(const QR *qr) {
 /**
  * @brief Calculate the flattened index given a row and column.
  */
-static int translate(QR *qr, int r, int c) {
+static int translate(const QR *qr, int r, int c) {
     if (r < 0 || r >= qr->size || c < 0 || c >= qr->size) return 0;
     return (r * qr->size) + c;
 }
@@ -422,7 +409,7 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
     for (int r = 0; r < qr->size; r++) {
         for (int c = 0; c < qr->size; c++) {
             if (!is_reserved(qr, r, c) && should_flip(r, c)) {
-                uint8_t flipped_pixel = get_pixel(qr, r, c) ^ 0x01;
+                uint8_t flipped_pixel = qr->canvas[translate(qr, r, c)] ^ 0x01;
                 qr->canvas[translate(qr, r, c)] = flipped_pixel;
             }
         }
@@ -447,7 +434,7 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
             for (int c = 0; c < qr->size; c++) {
                 if (is_reserved(qr, r, c)) continue;
 
-                if (get_pixel(qr, r, c) != get_target(target, r, c)) {
+                if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
                     penalty += get_score(target, r, c);
                     penalty_count++;
                 }

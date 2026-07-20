@@ -17,7 +17,6 @@ QR* generate_qr(const int version, const char *text, Target *target);
 void free_qr(QR *qr);
 
 //helper functions
-uint8_t get_pixel(const QR *qr, int r, int c);
 void set_reserved(QR *qr, int r, int c, bool val);
 bool is_reserved(const QR *qr, int r, int c);
 
