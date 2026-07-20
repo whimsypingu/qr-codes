@@ -279,7 +279,7 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
                     .block_index = b,
                     .is_data = false,
                     .byte_index = i,
-                    .bit_offset = (7 - i)
+                    .bit_offset = (7 - bit)
                 };
                 map_index++;
             }

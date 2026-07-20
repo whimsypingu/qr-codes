@@ -57,6 +57,7 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     
     qr->canvas = calloc(size * size, sizeof(uint8_t));
     qr->reserved = calloc(size * size, sizeof(bool));
+    qr->map = calloc(size * size, sizeof(BitOrigin));
 
     //build out initial functional elements
     set_position_squares(qr);
@@ -104,6 +105,7 @@ void free_qr(QR *qr) {
     if (qr) {
         free(qr->canvas);
         free(qr->reserved);
+        free(qr->map);
         free(qr);
     }
 }
@@ -114,6 +116,11 @@ void free_qr(QR *qr) {
  * @retval None
  */
 void print_canvas(const QR *qr, Target *target) {
+
+    printf("\nsuccess?\n");
+    int test_r = 10;
+    int test_c = 10;
+    
     //top quiet zone
     for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
         for (int j = 0; j < qr->size + (2 * QUIET_ZONE_PADDING); j++) {
@@ -135,9 +142,11 @@ void print_canvas(const QR *qr, Target *target) {
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
 
+            // printf(pixel == WHITE ? "██" : "  ");
+
             //debug
-            if (pixel != BLACK && pixel != WHITE) {
-                printf("%02x", pixel);
+            if (r == test_r && c == test_c) {
+                printf("%02x", score);
             } else {
                 printf(pixel == WHITE ? "██" : "  ");
             }
@@ -167,6 +176,18 @@ void print_canvas(const QR *qr, Target *target) {
         }
         printf("\n");
     }
+
+
+    //debug
+    BitOrigin origin = qr->map[translate(qr, test_r, test_c)];
+    printf("[r:%2d, c:%2d] Val: %d | Block: %d | Type: %s | ByteIdx: %3d | BitOff: %d\n",
+       test_r, test_c, 
+       origin.value, 
+       origin.block_index, 
+       origin.is_data ? "Data" : "EC  ", 
+       origin.byte_index, 
+       origin.bit_offset
+    );
 }
 
 /**
@@ -456,8 +477,12 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
                 if (!qr->reserved[translate(qr, r, c)]) {
 
                     //we've landed at the next available pixel spot at this point
-                    qr->canvas[translate(qr, r, c)] = interleave_map[map_index++].value;
+                    // BitOrigin origin = interleave_map[map_index++];
 
+                    qr->canvas[translate(qr, r, c)] = interleave_map[map_index].value;
+                    qr->map[translate(qr, r, c)] = interleave_map[map_index];
+
+                    map_index++;
                 }
             }
         }
@@ -466,7 +491,6 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
     }
 
     free(interleave_map);
-    
 }
 
 
