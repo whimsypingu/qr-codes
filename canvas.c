@@ -108,20 +108,6 @@ void free_qr(QR *qr) {
 }
 
 /**
- * @brief Sets a pixel in the canvas.
- * @param qr    Pointer to QR
- * @param r     Row
- * @param c     Column
- * @param color Black/white
- * @retval None
- */
-void set_pixel(QR *qr, int r, int c, uint8_t color) {
-    if (r >= 0 && r < qr->size && c >= 0 && c < qr->size) {
-        qr->canvas[r * qr->size + c] = color;
-    }
-}
-
-/**
  * @brief Gets the pixel value at the canvas.
  * @param qr    Pointer to QR
  * @param r     Row
@@ -266,7 +252,7 @@ static void position_square(QR *qr, int start_row, int start_col) {
             }
 
             if (((r == 0 || r == 6 || c == 0 || c == 6) && (r != -1 && r != 7 && c != -1 && c != 7)) || (r >= 2 && r <= 4 && c >=2 && c <= 4)) {
-                set_pixel(qr, target_row, target_col, BLACK);
+                qr->canvas[translate(qr, target_row, target_col)] = BLACK;
             }
             set_reserved(qr, target_row, target_col, true);
         }
@@ -306,7 +292,7 @@ static void alignment_square(QR *qr, int start_row, int start_col) {
             int target_col = start_col + c;
 
             if (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0)) {
-                set_pixel(qr, target_row, target_col, BLACK);
+                qr->canvas[translate(qr, target_row, target_col)] = BLACK;
             }
             set_reserved(qr, target_row, target_col, true);
         }
@@ -361,8 +347,8 @@ static void set_alignment_squares(QR *qr) {
 static void set_timing_strips(QR *qr) {
     for (int i = 8; i < qr->size - 8; i++) {
         if (i % 2 == 0) {
-            set_pixel(qr, i, 6, BLACK);
-            set_pixel(qr, 6, i, BLACK);
+            qr->canvas[translate(qr, i, 6)] = BLACK;
+            qr->canvas[translate(qr, 6, i)] = BLACK;
         }
         set_reserved(qr, i, 6, true);
         set_reserved(qr, 6, i, true);
@@ -400,57 +386,6 @@ static void reserve_version_areas(QR *qr) {
     }
 }
 
-/**
- * @brief Fills in non-reserved area of the canvas with a given Bitstream.
- */
-static void fill_meat(QR *qr, Bitstream *stream) {
-    int byte_index = 0;
-    int bit_index = 0;
-
-    bool moving_up = true;
-    for (int col = qr->size - 1; col > 0; col -= 2) {
-
-        //skip 7th column due to vertical timing strip
-        if (col == 6) {
-            col--;
-        }
-
-        int row_start = moving_up ? (qr->size - 1) : 0;
-        int row_end = moving_up ? -1 : qr->size;
-        int row_step = moving_up ? -1 : 1;
-
-        for (int r = row_start; r != row_end; r += row_step) {
-            for (int i = 0; i <= 1; i++) {
-                int c = col - i;
-
-                if (!is_reserved(qr, r, c)) {
-                    set_pixel(qr, r, c, read_bit(stream, bit_index));
-
-                    // //debug
-                    // if (stream->data[byte_index] == 0xFE || stream->data[byte_index] == 0xED) { //(stream->data[byte_index] == 0xEC || stream->data[byte_index] == 0x11) {
-                    //     set_pixel(qr, r, c, stream->data[byte_index]); //debug set the single pixel to the entire hex value of the byte
-                    // } else {
-                    //     set_pixel(qr, r, c, read_bit(stream, bit_index));
-                    // }
-
-                    bit_index++;
-
-                    //track byte
-                    if (bit_index % 8 == 0) {
-                        byte_index++;
-                    }
-                }
-            }
-        }
-
-        moving_up = !moving_up;
-    }
-
-    //sanity check
-    if (stream->bit_count != bit_index) {
-        printf("\nMismatch! Bitstream has %d bits, but filled in %d bits!\n", stream->bit_count, bit_index);
-    }
-}
 
 
 //https://www.thonky.com/qr-code-tutorial/mask-patterns
@@ -488,7 +423,7 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
         for (int c = 0; c < qr->size; c++) {
             if (!is_reserved(qr, r, c) && should_flip(r, c)) {
                 uint8_t flipped_pixel = get_pixel(qr, r, c) ^ 0x01;
-                set_pixel(qr, r, c, flipped_pixel);
+                qr->canvas[translate(qr, r, c)] = flipped_pixel;
             }
         }
     }
@@ -564,15 +499,6 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
                     //we've landed at the next available pixel spot at this point
                     qr->canvas[translate(qr, r, c)] = interleave_map[map_index++].value;
 
-
-                    // set_pixel(qr, r, c, read_bit(stream, bit_index));
-
-                    // //debug
-                    // if (stream->data[byte_index] == 0xFE || stream->data[byte_index] == 0xED) { //(stream->data[byte_index] == 0xEC || stream->data[byte_index] == 0x11) {
-                    //     set_pixel(qr, r, c, stream->data[byte_index]); //debug set the single pixel to the entire hex value of the byte
-                    // } else {
-                    //     set_pixel(qr, r, c, read_bit(stream, bit_index));
-                    // }
                 }
             }
         }
@@ -592,8 +518,8 @@ static void fill_format(QR *qr, Bitstream *stream) {
     int r = qr->size - 1;
     int c = 0;
     for (int i = 0; i < stream->bit_count; i++) {
-        set_pixel(qr, r, 8, read_bit(stream, i));
-        set_pixel(qr, 8, c, read_bit(stream, i));
+        qr->canvas[translate(qr, r, 8)] = read_bit(stream, i);
+        qr->canvas[translate(qr, 8, c)] = read_bit(stream, i);
 
         //row for the vertical strip in the 9th column
         if (r == qr->size - 7) {
@@ -613,7 +539,7 @@ static void fill_format(QR *qr, Bitstream *stream) {
             c++;
         }
     }
-    set_pixel(qr, qr->size - 8, 8, BLACK); //the dark module
+    qr->canvas[translate(qr, qr->size - 8, 8)] = BLACK; //the dark module
 }
 
 /**
@@ -626,8 +552,8 @@ static void fill_version(QR *qr, Bitstream *stream) {
             int target_row = qr->size - 9 - r;
             int target_col = 5 - c;
 
-            set_pixel(qr, target_row, target_col, read_bit(stream, bit_index));
-            set_pixel(qr, target_col, target_row, read_bit(stream, bit_index));
+            qr->canvas[translate(qr, target_row, target_col)] = read_bit(stream, bit_index);
+            qr->canvas[translate(qr, target_col, target_row)] = read_bit(stream, bit_index);
 
             bit_index++;
         }
