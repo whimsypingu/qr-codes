@@ -25,7 +25,7 @@ static uint8_t GF_LOG[256];
 *----------------------------------------------------*/
 
 static void append_bits(Bitstream *stream, uint32_t value, int num_bits);
-static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info);
+static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info, int message_byte_count);
 
 static void init_gf_tables();
 static uint8_t gf_mul(uint8_t a, uint8_t b);
@@ -191,8 +191,9 @@ RS_Block* make_blocks(const RS_Block_Info *info, const char *text) {
 
     //terminator
     append_bits(&stream, 0x00, 4);
+    int message_byte_count = stream.bit_count / 8;
 
-    //calculate total capacity target
+    //calculate total capacity target for the message
     int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
 
     int padding_bytes = 0; //even for 0xEC, odd for 0x11
@@ -205,7 +206,7 @@ RS_Block* make_blocks(const RS_Block_Info *info, const char *text) {
     }
     
     //partition
-    RS_Block *blocks = partition_blocks(&stream, info);
+    RS_Block *blocks = partition_blocks(&stream, info, message_byte_count);
 
     return blocks;
 }
@@ -258,6 +259,7 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
                     .value = bit_val,
                     .block_index = b,
                     .is_data = true,
+                    .is_message = (i < blocks[b].message_len),
                     .byte_index = i,
                     .bit_offset = (7 - bit)
                 };
@@ -278,6 +280,7 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
                     .value = bit_val,
                     .block_index = b,
                     .is_data = false,
+                    .is_message = (i < blocks[b].message_len),
                     .byte_index = i,
                     .bit_offset = (7 - bit)
                 };
@@ -405,7 +408,7 @@ static void append_bits(Bitstream *stream, uint32_t value, int num_bits) {
  * @param info      Lookup table details for version and level
  * @retval Array of RS_Blocks. Must call free() on the returned pointer
  */
-static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info) {
+static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *info, int message_byte_count) {
     int total_blocks = info->g1_blocks + info->g2_blocks;
     
     //allocate output blocks
@@ -426,6 +429,12 @@ static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *
         blocks[block_index].ec_len = info->ec_codewords;
 
         for (int j = 0; j < info->g1_data_bytes; j++) {
+
+            //track number of message bytes
+            if (stream_byte_index < message_byte_count) {
+                blocks[block_index].message_len++;
+            }
+
             blocks[block_index].data[j] = stream->data[stream_byte_index++];
         }
         block_index++;
@@ -437,6 +446,12 @@ static RS_Block* partition_blocks(const Bitstream *stream, const RS_Block_Info *
         blocks[block_index].ec_len = info->ec_codewords;
 
         for (int j = 0; j < info->g2_data_bytes; j++) {
+
+            //track number of message bytes
+            if (stream_byte_index < message_byte_count) {
+                blocks[block_index].message_len++;
+            }
+            
             blocks[block_index].data[j] = stream->data[stream_byte_index++];
         }
         block_index++;

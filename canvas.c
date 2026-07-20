@@ -117,9 +117,8 @@ void free_qr(QR *qr) {
  */
 void print_canvas(const QR *qr, Target *target) {
 
-    printf("\nsuccess?\n");
-    int test_r = 10;
-    int test_c = 10;
+    int test_r = 30;
+    int test_c = 40; //36;
     
     //top quiet zone
     for (int i = 0; i < QUIET_ZONE_PADDING; i++) {
@@ -145,8 +144,13 @@ void print_canvas(const QR *qr, Target *target) {
             // printf(pixel == WHITE ? "██" : "  ");
 
             //debug
-            if (r == test_r && c == test_c) {
+            if ((r == test_r && c == test_c)) {
                 printf("%02x", score);
+            } else if (qr->map[translate(qr, r, c)].block_index == qr->map[translate(qr, test_r, test_c)].block_index
+                && qr->map[translate(qr, r, c)].byte_index == qr->map[translate(qr, test_r, test_c)].byte_index
+                && qr->map[translate(qr, r, c)].is_data == qr->map[translate(qr, test_r, test_c)].is_data
+            ) {
+                printf("XX");
             } else {
                 printf(pixel == WHITE ? "██" : "  ");
             }
@@ -184,7 +188,7 @@ void print_canvas(const QR *qr, Target *target) {
        test_r, test_c, 
        origin.value, 
        origin.block_index, 
-       origin.is_data ? "Data" : "EC  ", 
+       origin.is_data ? (origin.is_message ? "Msg " : "Data") : "EC  ", 
        origin.byte_index, 
        origin.bit_offset
     );

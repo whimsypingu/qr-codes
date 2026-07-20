@@ -24,6 +24,7 @@ typedef struct {
     uint8_t value;
     uint8_t block_index;
     bool is_data;
+    bool is_message;
     uint8_t byte_index;
     uint8_t bit_offset;
 } BitOrigin;
@@ -33,6 +34,7 @@ typedef struct {
     uint8_t ec[MAX_EC_BYTES_PER_BLOCK];
     uint8_t data_len;
     uint8_t ec_len;
+    uint8_t message_len;
 } RS_Block;
 
 typedef struct {
