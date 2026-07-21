@@ -19,8 +19,8 @@ static int translate(const QR *qr, int r, int c);
 
 static void position_square(QR *qr, int start_row, int start_col);
 static void set_position_squares(QR *qr);
-static void alignment_square(QR *qr, int start_row, int start_col);
-static void set_alignment_squares(QR *qr);
+static void alignment_square(QR *qr, Target *target, int start_row, int start_col, bool demolish);
+static void set_alignment_squares(QR *qr, Target *target);
 
 static void set_timing_strips(QR *qr);
 static void reserve_format_strips(QR *qr);
@@ -63,7 +63,7 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
     //build out initial functional elements
     set_position_squares(qr);
-    set_alignment_squares(qr);
+    set_alignment_squares(qr, target);
 
     set_timing_strips(qr);
     reserve_format_strips(qr); //reserve areas for now, no placement
@@ -227,155 +227,6 @@ static int translate(const QR *qr, int r, int c) {
     return (r * qr->size) + c;
 }
 
-/**
- * @brief Puts a 7x7 position square using the top left corner as the starting point. Includes 9x9 padding space. Marks reserved.
- */
-static void position_square(QR *qr, int start_row, int start_col) {
-    for (int r = -1; r <= 7; r++) {
-        for (int c = -1; c <= 7; c++) {
-
-            int target_row = start_row + r;
-            int target_col = start_col + c;
-
-            if (target_row < 0 || target_row >= qr->size || target_col < 0 || target_col >= qr->size) {
-                continue;
-            }
-
-            if (((r == 0 || r == 6 || c == 0 || c == 6) && (r != -1 && r != 7 && c != -1 && c != 7)) || (r >= 2 && r <= 4 && c >=2 && c <= 4)) {
-                qr->canvas[translate(qr, target_row, target_col)] = BLACK;
-            }
-            qr->reserved[translate(qr, target_row, target_col)] = true;
-        }
-    }
-}
-
-/**
- * @brief Sets all 3 position squares in the appropriate positions.
- */
-static void set_position_squares(QR *qr) {
-    position_square(qr, 0, 0);              //top left
-    position_square(qr, 0, qr->size - 7);   //top right
-    position_square(qr, qr->size - 7, 0);   //bottom left
-}
-
-/**
- * @brief Puts a 5x5 alignment square using the center pixel as the starting point. Checks for reservation collision. Marks reserved.
- */
-static void alignment_square(QR *qr, int start_row, int start_col) {
-    //reserved check
-    for (int r = -2; r <= 2; r++) {
-        for (int c = -2; c <= 2; c++) {
-            int target_row = start_row + r;
-            int target_col = start_col + c;
-
-            if (qr->reserved[translate(qr, target_row, target_col)]) {
-                return;
-            }
-        }
-    }
-
-    //put the square down in the center
-    for (int r = -2; r < 3; r++) {
-        for (int c = -2; c < 3; c++) {
-
-            int target_row = start_row + r;
-            int target_col = start_col + c;
-
-            if (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0)) {
-                qr->canvas[translate(qr, target_row, target_col)] = BLACK;
-            }
-            qr->reserved[translate(qr, target_row, target_col)] = true;
-        }
-    }
-}
-
-/**
- * @brief Places all alignment squares based on QR version.
- */
-static void set_alignment_squares(QR *qr) {
-    //https://dev.to/maxart2501/let-s-develop-a-qr-code-generator-part-viii-different-sizes-1e0e
-    if (qr->version == 1) {
-        return;
-    }
-
-    int n = (qr->version / 7) + 2;
-    int tracks[7]; //maximum 7 tracks for largest version 40
-
-    tracks[0] = 6;
-    tracks[n - 1] = qr->size - 7;
-
-    //more than 2 tracks
-    //https://www.thonky.com/qr-code-tutorial/alignment-pattern-locations
-    if (n > 2) {
-        int diff = tracks[n - 1] - tracks[0];
-        double quotient = (double)diff / (n - 1);
-
-        int step = (int)round(quotient); //round instead of ceil because version 32 (and possibly more) tracks are calculated incorrectly with ceil
-        if (step % 2 == 1) {
-            step++;
-        }
-
-        for (int i = n - 2; i > 0; i--) {
-            tracks[i] = tracks[n - 1] - (n - 1 - i) * step;
-        }
-    }
-
-    //place alignment square
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-            int row = tracks[r];
-            int col = tracks[c];
-
-            alignment_square(qr, row, col);
-        }
-    }
-}
-
-/**
- * @brief Draws timing strips. Marks reserved.
- */
-static void set_timing_strips(QR *qr) {
-    for (int i = 8; i < qr->size - 8; i++) {
-        if (i % 2 == 0) {
-            qr->canvas[translate(qr, i, 6)] = BLACK;
-            qr->canvas[translate(qr, 6, i)] = BLACK;
-        }
-        qr->reserved[translate(qr, i, 6)] = true;
-        qr->reserved[translate(qr, 6, i)] = true;
-    }
-}
-
-/**
- * @brief Reserves format strips.
- */
-static void reserve_format_strips(QR *qr) {
-    for (int i = 0; i <= 8; i++) {
-        qr->reserved[translate(qr, 8, i)] = true; //top left format areas
-        qr->reserved[translate(qr, i, 8)] = true;
-    }
-
-    for (int i = qr->size - 8; i < qr->size; i++) {
-        qr->reserved[translate(qr, 8, i)] = true; //top right format area
-        qr->reserved[translate(qr, i, 8)] = true; //bottom left format area
-    }
-}
-
-/**
- * @brief Reserves version areas if applicable.
- */
-static void reserve_version_areas(QR *qr) {
-    if (qr->version < 7) {
-        return;
-    }
-
-    for (int r = 0; r < 6; r++) {
-        for (int c = qr->size - 11; c < qr->size - 8; c++) {
-            qr->reserved[translate(qr, r, c)] = true; //top right block
-            qr->reserved[translate(qr, c, r)] = true; //bottom left block
-        }
-    }
-}
-
 
 
 //https://www.thonky.com/qr-code-tutorial/mask-patterns
@@ -428,23 +279,8 @@ static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info
     int best_penalty = 0xffff;
 
     for (int pattern_id = 0; pattern_id < 8; pattern_id++) {
-        int penalty = 0;
-        int penalty_count = 0;
-
         apply_mask(qr, pattern_id);
-
-        for (int r = 0; r < qr->size; r++) {
-            for (int c = 0; c < qr->size; c++) {
-                if (qr->reserved[translate(qr, r, c)]) continue;
-
-                if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
-                    penalty += get_score(target, r, c);
-                    penalty_count++;
-                }
-            }
-        }
-
-        printf("Mask ID %d total penalty and number of penalties: %d, %d\n", pattern_id, penalty, penalty_count);
+        printf("Mask ID %d\n", pattern_id);
 
         //debug
         ByteEvaluation *list = evaluate(qr, target, info);
@@ -621,11 +457,11 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     }
     
     printf("--------------------------------------------------\n");
-    printf("            DAMAGE SUMMARY BY BLOCK               \n");
+    printf("  Group Index   | Highscores Sum |                 \n");
     printf("--------------------------------------------------\n");
 
     for (int n = 0; n < total_blocks; n++) {
-        printf("   Group %d    |   %5d   |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
+        printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
     }
     free(damage_by_group);
     free(score_by_group);
@@ -681,6 +517,166 @@ static void optimize(QR *qr, Target *target, const RS_Block_Info *info, const By
 
 
 
+/*====================================================
+* PRIVATE SIMPLE DRAWING FUNCTIONS
+*====================================================*/
+
+/**
+ * @brief Puts a 7x7 position square using the top left corner as the starting point. Includes 9x9 padding space. Marks reserved.
+ */
+static void position_square(QR *qr, int start_row, int start_col) {
+    for (int r = -1; r <= 7; r++) {
+        for (int c = -1; c <= 7; c++) {
+
+            int target_row = start_row + r;
+            int target_col = start_col + c;
+
+            if (target_row < 0 || target_row >= qr->size || target_col < 0 || target_col >= qr->size) {
+                continue;
+            }
+
+            if (((r == 0 || r == 6 || c == 0 || c == 6) && (r != -1 && r != 7 && c != -1 && c != 7)) || (r >= 2 && r <= 4 && c >=2 && c <= 4)) {
+                qr->canvas[translate(qr, target_row, target_col)] = BLACK;
+            }
+            qr->reserved[translate(qr, target_row, target_col)] = true;
+        }
+    }
+}
+
+/**
+ * @brief Sets all 3 position squares in the appropriate positions.
+ */
+static void set_position_squares(QR *qr) {
+    position_square(qr, 0, 0);              //top left
+    position_square(qr, 0, qr->size - 7);   //top right
+    position_square(qr, qr->size - 7, 0);   //bottom left
+}
+
+/**
+ * @brief Puts a 5x5 alignment square using the center pixel as the starting point. Checks for reservation collision. Marks reserved.
+ */
+static void alignment_square(QR *qr, Target *target, int start_row, int start_col, bool demolish) {
+    //reserved check
+    for (int r = -2; r <= 2; r++) {
+        for (int c = -2; c <= 2; c++) {
+            int pixel_row = start_row + r;
+            int pixel_col = start_col + c;
+
+            if (qr->reserved[translate(qr, pixel_row, pixel_col)]) {
+                return;
+            }
+        }
+    }
+
+    //put the square down in the center
+    for (int r = -2; r < 3; r++) {
+        for (int c = -2; c < 3; c++) {
+
+            int pixel_row = start_row + r;
+            int pixel_col = start_col + c;
+
+            if (demolish) {
+                qr->canvas[translate(qr, pixel_row, pixel_col)] = get_target(target, pixel_row, pixel_col);
+            } else {
+                if (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0)) {
+                    qr->canvas[translate(qr, pixel_row, pixel_col)] = BLACK;
+                } else {
+                    qr->canvas[translate(qr, pixel_row, pixel_col)] = WHITE;
+                }
+            }
+            qr->reserved[translate(qr, pixel_row, pixel_col)] = true;
+        }
+    }
+}
+
+/**
+ * @brief Places all alignment squares based on QR version.
+ */
+static void set_alignment_squares(QR *qr, Target *target) {
+    //https://dev.to/maxart2501/let-s-develop-a-qr-code-generator-part-viii-different-sizes-1e0e
+    if (qr->version == 1) {
+        return;
+    }
+
+    int n = (qr->version / 7) + 2;
+    int tracks[7]; //maximum 7 tracks for largest version 40
+
+    tracks[0] = 6;
+    tracks[n - 1] = qr->size - 7;
+
+    //more than 2 tracks
+    //https://www.thonky.com/qr-code-tutorial/alignment-pattern-locations
+    if (n > 2) {
+        int diff = tracks[n - 1] - tracks[0];
+        double quotient = (double)diff / (n - 1);
+
+        int step = (int)round(quotient); //round instead of ceil because version 32 (and possibly more) tracks are calculated incorrectly with ceil
+        if (step % 2 == 1) {
+            step++;
+        }
+
+        for (int i = n - 2; i > 0; i--) {
+            tracks[i] = tracks[n - 1] - (n - 1 - i) * step;
+        }
+    }
+
+    //place alignment square
+    for (int r = 0; r < n; r++) {
+        for (int c = 0; c < n; c++) {
+            int row = tracks[r];
+            int col = tracks[c];
+
+            bool demolish = true;//!(r == n - 1 && c == n - 1); //demolish all that are not the bottom right square
+
+            alignment_square(qr, target, row, col, demolish);
+        }
+    }
+}
+
+/**
+ * @brief Draws timing strips. Marks reserved.
+ */
+static void set_timing_strips(QR *qr) {
+    for (int i = 8; i < qr->size - 8; i++) {
+        if (i % 2 == 0) {
+            qr->canvas[translate(qr, i, 6)] = BLACK;
+            qr->canvas[translate(qr, 6, i)] = BLACK;
+        }
+        qr->reserved[translate(qr, i, 6)] = true;
+        qr->reserved[translate(qr, 6, i)] = true;
+    }
+}
+
+/**
+ * @brief Reserves format strips.
+ */
+static void reserve_format_strips(QR *qr) {
+    for (int i = 0; i <= 8; i++) {
+        qr->reserved[translate(qr, 8, i)] = true; //top left format areas
+        qr->reserved[translate(qr, i, 8)] = true;
+    }
+
+    for (int i = qr->size - 8; i < qr->size; i++) {
+        qr->reserved[translate(qr, 8, i)] = true; //top right format area
+        qr->reserved[translate(qr, i, 8)] = true; //bottom left format area
+    }
+}
+
+/**
+ * @brief Reserves version areas if applicable.
+ */
+static void reserve_version_areas(QR *qr) {
+    if (qr->version < 7) {
+        return;
+    }
+
+    for (int r = 0; r < 6; r++) {
+        for (int c = qr->size - 11; c < qr->size - 8; c++) {
+            qr->reserved[translate(qr, r, c)] = true; //top right block
+            qr->reserved[translate(qr, c, r)] = true; //bottom left block
+        }
+    }
+}
 
 /**
  * @brief Fill in the format strips.
