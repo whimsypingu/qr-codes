@@ -35,6 +35,7 @@ static void fill_version(QR *qr, Bitstream *stream);
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
 static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info);
 
+static void optimize(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list);
 
 /*====================================================
 * PUBLIC FUNCTIONS
@@ -91,11 +92,11 @@ QR* generate_qr(const int version, const char *text, Target *target) {
         stream = encode_version(version);
         fill_version(qr, &stream);
     }
-    
 
 
-    // ByteEvaluation *list = evaluate(qr, target, info);
-    // free(list);
+    ByteEvaluation *list = evaluate(qr, target, info);
+    optimize(qr, target, info, list);
+    free(list);
 
 
     return qr;
@@ -146,19 +147,19 @@ void print_canvas(const QR *qr, Target *target) {
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
 
-            // printf(pixel == WHITE ? "██" : "  ");
+            printf(pixel == WHITE ? "██" : "  ");
 
             //debug
-            if ((r == test_r && c == test_c)) {
-                printf("%02x", score);
-            } else if (qr->map[translate(qr, r, c)].block_index == qr->map[translate(qr, test_r, test_c)].block_index
-                && qr->map[translate(qr, r, c)].byte_index == qr->map[translate(qr, test_r, test_c)].byte_index
-                && qr->map[translate(qr, r, c)].is_data == qr->map[translate(qr, test_r, test_c)].is_data
-            ) {
-                printf("XX");
-            } else {
-                printf(pixel == WHITE ? "██" : "  ");
-            }
+            // if ((r == test_r && c == test_c)) {
+            //     printf("%02x", score);
+            // } else if (qr->map[translate(qr, r, c)].block_index == qr->map[translate(qr, test_r, test_c)].block_index
+            //     && qr->map[translate(qr, r, c)].byte_index == qr->map[translate(qr, test_r, test_c)].byte_index
+            //     && qr->map[translate(qr, r, c)].is_data == qr->map[translate(qr, test_r, test_c)].is_data
+            // ) {
+            //     printf("XX");
+            // } else {
+            //     printf(pixel == WHITE ? "██" : "  ");
+            // }
 
             //debug
             // if (pixel != expected_pixel && !is_reserved(qr, r, c)) {
@@ -521,6 +522,11 @@ static inline int translate_byte_id(int block_index, bool is_data, int byte_inde
         return ec_offset + g1_data_offset + ((block_index - info->g1_blocks) * info->g2_data_bytes) + byte_index; //data bytes from group 2
     }
 }
+static int compare_by_total_score(const void *a, const void *b) {
+    const ByteEvaluation *byteA = (const ByteEvaluation*)a;
+    const ByteEvaluation *byteB = (const ByteEvaluation*)b;
+    return (byteB->total_score - byteA->total_score);
+}
 static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
@@ -540,6 +546,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
             entry->is_data = origin.is_data;
             entry->is_message = origin.is_message;
             entry->byte_index = origin.byte_index;
+            entry->safe_demolish = false;
 
             if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
                 entry->mask |= (1 << origin.bit_offset);
@@ -556,7 +563,13 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     int total_flips = 0;
     int data_bytes_damaged = 0;
     int ec_bytes_damaged = 0;
-    int damage_by_group[5] = {0}; //hard coded 5 groups for 7H
+
+    int max_group_budget = (info->ec_codewords / 2) - 1;
+    int *damage_by_group = calloc(total_blocks, sizeof(int));
+    int *score_by_group = calloc(total_blocks, sizeof(int));
+    double *intensity_by_group = calloc(total_blocks, sizeof(double));
+
+    qsort(list, total_bytes, sizeof(ByteEvaluation), compare_by_total_score);
 
     for (int i = 0; i < total_bytes; i++) {
         int b = list[i].block_index;
@@ -565,12 +578,11 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         int m = list[i].mask;
         int f = list[i].flip_count;
         int s = list[i].total_score;
+        double in = (f > 0) ? ((double)s / f) : 0.0;
         
-        //printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
+        //.printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
 
-        if (f >= 0 && f <= 8) {
-            flip_distribution[f]++;
-        }
+        flip_distribution[f]++;
         total_flips += f;
         if (f > 0) {
             if (list[i].is_data) {
@@ -579,8 +591,14 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
                 ec_bytes_damaged++;
             }
 
-            damage_by_group[b]++;
+            if (damage_by_group[b] < max_group_budget) {
+                damage_by_group[b]++;
+                score_by_group[b] += s;
+                intensity_by_group[b] += in;
+                list[i].safe_demolish = true;
+            }
         }
+
     }
 
     // Print the Master Visual Report
@@ -603,25 +621,65 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     }
     
     printf("--------------------------------------------------\n");
+    printf("            DAMAGE SUMMARY BY BLOCK               \n");
+    printf("--------------------------------------------------\n");
+
+    for (int n = 0; n < total_blocks; n++) {
+        printf("   Group %d    |   %5d   |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
+    }
+    free(damage_by_group);
+    free(score_by_group);
+    free(intensity_by_group);
+
+    printf("--------------------------------------------------\n");
+    printf("             INTENSITY & QUALITY METRICS          \n");
+    printf("--------------------------------------------------\n");
+
     printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
     printf("TOTAL DATA BYTES DAMAGED: %d\n", data_bytes_damaged);
     printf("TOTAL EC BYTES DAMAGED:   %d\n", ec_bytes_damaged);
-
-    for (int n = 0; n < 5; n++) {
-        printf("    Group %d     |      %3d        | ", n, damage_by_group[n]);
-        
-        int bar_length = damage_by_group[n] / 2; // Scale as needed for your console width
-        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
-        for (int b = 0; b < bar_length && b < 30; b++) {
-            printf("█");
-        }
-        printf("\n");
-    }
-
+    
     printf("==================================================\n\n");    
 
     return list;
 }
+
+static void optimize(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list) {
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
+
+    bool *demolish_authorized = calloc(total_bytes, sizeof(bool));
+
+    for (int i = 0; i < total_bytes; i++) {
+        ByteEvaluation eval = list[i];
+
+        if (eval.safe_demolish) {
+            int byte_id = translate_byte_id(eval.block_index, eval.is_data, eval.byte_index, info);
+            demolish_authorized[byte_id] = true;
+        }
+    }
+
+    int actual_bits_flipped = 0;
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            if (qr->reserved[translate(qr, r, c)]) continue;
+
+            BitOrigin origin = qr->map[translate(qr, r, c)];
+            int byte_id = translate_byte_id(origin.block_index, origin.is_data, origin.byte_index, info);
+
+            if (demolish_authorized[byte_id] && qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
+                qr->canvas[translate(qr, r, c)] = get_target(target, r, c);
+                actual_bits_flipped++;
+            }
+        }
+    }
+
+    free(demolish_authorized);
+
+    printf("[SOLVER DIAGNOSTIC] Optimization sweep complete. Flipped %d bits into alignment.\n", actual_bits_flipped);
+}
+
+
 
 
 /**
