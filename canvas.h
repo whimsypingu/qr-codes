@@ -6,6 +6,16 @@
 #include <stdbool.h>
 
 typedef struct {
+    uint8_t block_index;
+    bool is_data;
+    bool is_message;
+    uint8_t byte_index;
+    uint8_t mask; //optimal XOR mask to reach the target byte
+    int flip_count; //popcount of mask
+    int total_score; //sum of scores for all bits that do not match target
+} ByteEvaluation;
+
+typedef struct {
     int version;
     int size;
     uint8_t *canvas;

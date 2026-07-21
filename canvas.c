@@ -33,6 +33,7 @@ static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
 
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info);
 
 
 /*====================================================
@@ -75,9 +76,8 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
 
     process_metadata(qr, target, info, blocks);
-    // Bitstream stream = interleave_blocks(version, blocks);
 
-    // fill_meat(qr, &stream);
+    evaluate(qr, target, info);
 
     //mask
     uint8_t best_mask_id = apply_best_mask(qr, target);
@@ -443,7 +443,7 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
         apply_mask(qr, pattern_id); //undo the mask for the next round
     }
 
-    apply_mask(qr, 0);
+    //apply_mask(qr, 0);
     return 0;
 }
 
@@ -452,11 +452,26 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
  * @brief Prepare metadata
  */
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
-    int total_required_blocks = (info->g1_blocks + info->g2_blocks);
-    int total_required_data_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes);
-    int total_required_ec_bytes = (info->ec_codewords * total_required_blocks);
-
     BitOrigin *interleave_map = interleave_blocks(info, blocks);
+
+    //debug
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int max_bytes = info->g1_data_bytes > info->g2_data_bytes ? info->g1_data_bytes : info->g2_data_bytes;
+    if (info->ec_codewords > max_bytes) {
+        max_bytes = info->ec_codewords;
+    }
+    int ***flip_matrix = calloc(total_blocks, sizeof(int**));
+    for (int b = 0; b < total_blocks; b++) {
+        flip_matrix[b] = calloc(2, sizeof(int*));
+        flip_matrix[b][0] = calloc(max_bytes, sizeof(int)); // Data byte slots
+        flip_matrix[b][1] = calloc(max_bytes, sizeof(int)); // EC byte slots
+    }
+    int ***score_matrix = calloc(total_blocks, sizeof(int**));
+    for (int b = 0; b < total_blocks; b++) {
+        score_matrix[b] = calloc(2, sizeof(int*));
+        score_matrix[b][0] = calloc(max_bytes, sizeof(int)); // Data byte slots
+        score_matrix[b][1] = calloc(max_bytes, sizeof(int)); // EC byte slots
+    }
 
     //track
     int map_index = 0;
@@ -486,6 +501,24 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
                     qr->canvas[translate(qr, r, c)] = interleave_map[map_index].value;
                     qr->map[translate(qr, r, c)] = interleave_map[map_index];
 
+                    //debug
+                    // 2. O(1) MATRIX BUMP
+                    // Compare the QR bit against your background target canvas module
+                    BitOrigin *persist_ref = &qr->map[translate(qr, r, c)];
+                    uint8_t target_pixel_val = get_target(target, r, c);
+                    uint8_t target_pixel_score = get_score(target, r, c);
+                    if (persist_ref->value != target_pixel_val) {
+                        
+                        // Direct lookups! No complex hashing formulas needed.
+                        int b_idx  = persist_ref->block_index;
+                        int ec_flag = persist_ref->is_data ? 0 : 1;
+                        int byte_idx = persist_ref->byte_index;
+
+                        flip_matrix[b_idx][ec_flag][byte_idx]++;
+                        score_matrix[b_idx][ec_flag][byte_idx] += target_pixel_score;
+
+                    }
+
                     map_index++;
                 }
             }
@@ -495,6 +528,88 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
     }
 
     free(interleave_map);
+
+    //debug
+    // --- Diagnostic Printout Using the Matrix ---
+    printf("\n=== FLIP-HEAVY DIAGNOSTIC MATRIX REPORT ===\n");
+    for (int b = 0; b < total_blocks; b++) {
+        // Scan Data bytes for this block
+        for (int d = 0; d < blocks[b].data_len; d++) {
+            if (flip_matrix[b][0][d] > 0) {
+                printf("Block %02d | Data Byte %3d | Flips: %d | Score: %3d\n", b, d, flip_matrix[b][0][d], score_matrix[b][1][d]);
+            }
+        }
+        // Scan EC bytes for this block
+        for (int e = 0; e < info->ec_codewords; e++) {
+            if (flip_matrix[b][1][e] > 0) {
+                printf("Block %02d | EC   Byte %3d | Flips: %d | Score: %3d\n", b, e, flip_matrix[b][1][e], score_matrix[b][1][e]);
+            }
+        }
+    }
+}
+
+/**
+ * @brief 
+ */
+static inline int translate_byte_id(int block_index, bool is_data, int byte_index, const RS_Block_Info *info) {
+    if (!is_data) {
+        return (block_index * info->ec_codewords) + byte_index; //ec bytes
+    }
+
+    //pre-calculate some offset helper numbers
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int ec_offset = (total_blocks * info->ec_codewords);
+
+    if (block_index < info->g1_blocks) {
+        return ec_offset + (block_index * info->g1_data_bytes) + byte_index; //data bytes from group 1
+    } else {
+        int g1_data_offset = (info->g1_blocks * info->g1_data_bytes);
+        return ec_offset + g1_data_offset + ((block_index - info->g1_blocks) * info->g2_data_bytes) + byte_index; //data bytes from group 2
+    }
+}
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info) {
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
+
+    ByteEvaluation *list = calloc(total_bytes, sizeof(ByteEvaluation));
+
+    for (int r = 0; r < qr->size; r++) {
+        for (int c = 0; c < qr->size; c++) {
+            if (qr->reserved[translate(qr, r, c)]) continue;
+
+            BitOrigin origin = qr->map[translate(qr, r, c)];
+            int byte_id = translate_byte_id(origin.block_index, origin.is_data, origin.byte_index, info);
+
+            ByteEvaluation *entry = &list[byte_id];
+
+            entry->block_index = origin.block_index; //overwrite some stuff but it's all the same for the same byte anyway
+            entry->is_data = origin.is_data;
+            entry->is_message = origin.is_message;
+            entry->byte_index = origin.byte_index;
+
+            if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
+                entry->mask |= (1 << origin.bit_offset);
+                entry->flip_count++;
+                entry->total_score += get_score(target, r, c);
+            }
+        }
+    }
+
+    //debug
+    // --- Diagnostic Printout Using the Matrix ---
+    printf("\n=== EVALUATION REPORT RESULTS ===\n");
+    for (int i = 0; i < total_bytes; i++) {
+        int b = list[i].block_index;
+        char *type = list[i].is_data ? "Data" : "EC  ";
+        int de = list[i].byte_index;
+        int m = list[i].mask;
+        int f = list[i].flip_count;
+        int s = list[i].total_score;
+        
+        printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
+    }
+
+    return list;
 }
 
 
