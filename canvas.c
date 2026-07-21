@@ -96,8 +96,8 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
     ByteEvaluation *list = evaluate(qr, target, info);
     optimize(qr, target, info, list);
+    list = evaluate(qr, target, info);
     free(list);
-
 
     return qr;
 }
@@ -340,7 +340,7 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
 }
 
 /**
- * @brief 
+ * @brief Translate a given block index, data or ec, and byte index with corresponding Block segmentation information, produce a unique integer
  */
 static inline int translate_byte_id(int block_index, bool is_data, int byte_index, const RS_Block_Info *info) {
     if (!is_data) {
@@ -358,17 +358,31 @@ static inline int translate_byte_id(int block_index, bool is_data, int byte_inde
         return ec_offset + g1_data_offset + ((block_index - info->g1_blocks) * info->g2_data_bytes) + byte_index; //data bytes from group 2
     }
 }
+
+/**
+ * @brief Compare total score of a ByteEvaluation for sorting. Negative values when second argument is less than first argument
+ */
 static int compare_by_total_score(const void *a, const void *b) {
     const ByteEvaluation *byteA = (const ByteEvaluation*)a;
     const ByteEvaluation *byteB = (const ByteEvaluation*)b;
     return (byteB->total_score - byteA->total_score);
 }
-static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info) {
+
+/**
+ * @brief Evaluate the effectiveness of a current QR canvas based on a Target and Block segmentation information.
+ * @param qr        QR object
+ * @param target    Target object
+ * @param info      Block segmentation metadata
+ * @param eval      Edits output data in place
+ * @retval List of ByteEvaluations for the current QR canvas state
+ */
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info){//, QREvaluation eval) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
 
     ByteEvaluation *list = calloc(total_bytes, sizeof(ByteEvaluation));
 
+    //loop through the qr canvas and build out the output list of ByteEvaluations
     for (int r = 0; r < qr->size; r++) {
         for (int c = 0; c < qr->size; c++) {
             if (qr->reserved[translate(qr, r, c)]) continue;
@@ -382,7 +396,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
             entry->is_data = origin.is_data;
             entry->is_message = origin.is_message;
             entry->byte_index = origin.byte_index;
-            entry->safe_demolish = false;
+            entry->safe_demolish = false; //this will change later
 
             if (qr->canvas[translate(qr, r, c)] != get_target(target, r, c)) {
                 entry->mask |= (1 << origin.bit_offset);
@@ -392,62 +406,51 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         }
     }
 
-    //debug
-    // --- Diagnostic Printout Using the array ---
-    //printf("\n=== EVALUATION REPORT RESULTS ===\n");
-    int flip_distribution[9] = {0};
-    int total_flips = 0;
-    int data_bytes_damaged = 0;
-    int ec_bytes_damaged = 0;
+    //tracking variables
+    int flip_distribution[9] = {0}; //distribution of flips per byte (0 to 8 flips possible)
+    int total_flips = 0;            //total number of flips across all bytes
+    int total_score = 0;            //total score of across all bytes
 
-    int max_group_budget = (info->ec_codewords / 2) - 1;
-    int *damage_by_group = calloc(total_blocks, sizeof(int));
-    int *score_by_group = calloc(total_blocks, sizeof(int));
-    double *intensity_by_group = calloc(total_blocks, sizeof(double));
+    int max_group_budget = (info->ec_codewords / 2) - 1;                //number of bytes we can demolish safely per group
+    int *damage_by_group = calloc(total_blocks, sizeof(int));           //running total of number of damaged bytes in a group
+    int *score_by_group = calloc(total_blocks, sizeof(int));            //running sum of score of tracked damaged bytes in a group
+    double *intensity_by_group = calloc(total_blocks, sizeof(double));  //running sum of intensity
 
     qsort(list, total_bytes, sizeof(ByteEvaluation), compare_by_total_score);
 
+    //loop
     for (int i = 0; i < total_bytes; i++) {
         int b = list[i].block_index;
         char *type = list[i].is_data ? "Data" : "EC  ";
-        int de = list[i].byte_index;
-        int m = list[i].mask;
-        int f = list[i].flip_count;
-        int s = list[i].total_score;
-        double in = (f > 0) ? ((double)s / f) : 0.0;
+
+        int flips = list[i].flip_count;
+        int score = list[i].total_score;
+        double intensity = (flips > 0) ? ((double)score / flips) : 0.0;
         
-        //.printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
+        //printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, list[i].byte_index, list[i].mask, flips, score);
+        flip_distribution[flips]++; 
+        total_flips += flips;
+        total_score += score;
 
-        flip_distribution[f]++;
-        total_flips += f;
-        if (f > 0) {
-            if (list[i].is_data) {
-                data_bytes_damaged++;
-            } else {
-                ec_bytes_damaged++;
-            }
-
-            if (damage_by_group[b] < max_group_budget) {
-                damage_by_group[b]++;
-                score_by_group[b] += s;
-                intensity_by_group[b] += in;
-                list[i].safe_demolish = true;
-            }
+        //until we reach the maximum limit of how many bytes within each group we can demolish safely
+        if (damage_by_group[b] < max_group_budget) {
+            damage_by_group[b]++;
+            score_by_group[b] += score;
+            intensity_by_group[b] += intensity;
+            list[i].safe_demolish = true; //stage this high priority byte for destruction
         }
-
     }
 
-    // Print the Master Visual Report
+    //printout the master visual report
     printf("\n==================================================\n");
     printf("         EVALUATION REPORT RESULTS                \n");
     printf("==================================================\n");
     printf(" Flips Required | Number of Bytes | Graphical Density \n");
     printf("--------------------------------------------------\n");
-    
     for (int n = 0; n <= 8; n++) {
         printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
         
-        // Render a simple dynamic text-based bar chart for quick scanning
+        //bar chart
         int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
         if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
         for (int b = 0; b < bar_length && b < 30; b++) {
@@ -457,10 +460,10 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     }
     
     printf("--------------------------------------------------\n");
-    printf("  Group Index   | Highscores Sum |                 \n");
+    printf(" Group Index   |    Score    | Average Intensity / Bit \n");
     printf("--------------------------------------------------\n");
-
     for (int n = 0; n < total_blocks; n++) {
+        intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
         printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
     }
     free(damage_by_group);
@@ -468,13 +471,10 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     free(intensity_by_group);
 
     printf("--------------------------------------------------\n");
-    printf("             INTENSITY & QUALITY METRICS          \n");
+    printf("             OVERALL QUALITY METRICS              \n");
     printf("--------------------------------------------------\n");
-
     printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
-    printf("TOTAL DATA BYTES DAMAGED: %d\n", data_bytes_damaged);
-    printf("TOTAL EC BYTES DAMAGED:   %d\n", ec_bytes_damaged);
-    
+    printf("TOTAL PENALTY SCORE: %d\n", total_score);
     printf("==================================================\n\n");    
 
     return list;
@@ -626,7 +626,7 @@ static void set_alignment_squares(QR *qr, Target *target) {
             int row = tracks[r];
             int col = tracks[c];
 
-            bool demolish = true;//!(r == n - 1 && c == n - 1); //demolish all that are not the bottom right square
+            bool demolish = true; //!(r == n - 1 && c == n - 1); //demolish all that are not the bottom right square
 
             alignment_square(qr, target, row, col, demolish);
         }
