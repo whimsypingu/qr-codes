@@ -77,7 +77,8 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
     process_metadata(qr, target, info, blocks);
 
-    evaluate(qr, target, info);
+    ByteEvaluation *list = evaluate(qr, target, info);
+    free(list);
 
     //mask
     uint8_t best_mask_id = apply_best_mask(qr, target);
@@ -454,25 +455,6 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
     BitOrigin *interleave_map = interleave_blocks(info, blocks);
 
-    //debug
-    int total_blocks = (info->g1_blocks + info->g2_blocks);
-    int max_bytes = info->g1_data_bytes > info->g2_data_bytes ? info->g1_data_bytes : info->g2_data_bytes;
-    if (info->ec_codewords > max_bytes) {
-        max_bytes = info->ec_codewords;
-    }
-    int ***flip_matrix = calloc(total_blocks, sizeof(int**));
-    for (int b = 0; b < total_blocks; b++) {
-        flip_matrix[b] = calloc(2, sizeof(int*));
-        flip_matrix[b][0] = calloc(max_bytes, sizeof(int)); // Data byte slots
-        flip_matrix[b][1] = calloc(max_bytes, sizeof(int)); // EC byte slots
-    }
-    int ***score_matrix = calloc(total_blocks, sizeof(int**));
-    for (int b = 0; b < total_blocks; b++) {
-        score_matrix[b] = calloc(2, sizeof(int*));
-        score_matrix[b][0] = calloc(max_bytes, sizeof(int)); // Data byte slots
-        score_matrix[b][1] = calloc(max_bytes, sizeof(int)); // EC byte slots
-    }
-
     //track
     int map_index = 0;
 
@@ -501,24 +483,6 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
                     qr->canvas[translate(qr, r, c)] = interleave_map[map_index].value;
                     qr->map[translate(qr, r, c)] = interleave_map[map_index];
 
-                    //debug
-                    // 2. O(1) MATRIX BUMP
-                    // Compare the QR bit against your background target canvas module
-                    BitOrigin *persist_ref = &qr->map[translate(qr, r, c)];
-                    uint8_t target_pixel_val = get_target(target, r, c);
-                    uint8_t target_pixel_score = get_score(target, r, c);
-                    if (persist_ref->value != target_pixel_val) {
-                        
-                        // Direct lookups! No complex hashing formulas needed.
-                        int b_idx  = persist_ref->block_index;
-                        int ec_flag = persist_ref->is_data ? 0 : 1;
-                        int byte_idx = persist_ref->byte_index;
-
-                        flip_matrix[b_idx][ec_flag][byte_idx]++;
-                        score_matrix[b_idx][ec_flag][byte_idx] += target_pixel_score;
-
-                    }
-
                     map_index++;
                 }
             }
@@ -528,24 +492,6 @@ static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, 
     }
 
     free(interleave_map);
-
-    //debug
-    // --- Diagnostic Printout Using the Matrix ---
-    printf("\n=== FLIP-HEAVY DIAGNOSTIC MATRIX REPORT ===\n");
-    for (int b = 0; b < total_blocks; b++) {
-        // Scan Data bytes for this block
-        for (int d = 0; d < blocks[b].data_len; d++) {
-            if (flip_matrix[b][0][d] > 0) {
-                printf("Block %02d | Data Byte %3d | Flips: %d | Score: %3d\n", b, d, flip_matrix[b][0][d], score_matrix[b][1][d]);
-            }
-        }
-        // Scan EC bytes for this block
-        for (int e = 0; e < info->ec_codewords; e++) {
-            if (flip_matrix[b][1][e] > 0) {
-                printf("Block %02d | EC   Byte %3d | Flips: %d | Score: %3d\n", b, e, flip_matrix[b][1][e], score_matrix[b][1][e]);
-            }
-        }
-    }
 }
 
 /**
