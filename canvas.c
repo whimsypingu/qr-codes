@@ -27,7 +27,7 @@ static void reserve_format_strips(QR *qr);
 static void reserve_version_areas(QR *qr);
 
 static void apply_mask(QR *qr, uint8_t pattern_id);
-static uint8_t apply_best_mask(QR *qr, Target *target);
+static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info);
 
 static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
@@ -77,11 +77,9 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
     process_metadata(qr, target, info, blocks);
 
-    ByteEvaluation *list = evaluate(qr, target, info);
-    free(list);
 
     //mask
-    uint8_t best_mask_id = apply_best_mask(qr, target);
+    uint8_t best_mask_id = apply_best_mask(qr, target, info);
 
     //format strips
     Bitstream stream = encode_format(0x02, best_mask_id); //hard coded H (0b10)
@@ -94,6 +92,12 @@ QR* generate_qr(const int version, const char *text, Target *target) {
         fill_version(qr, &stream);
     }
     
+
+
+    // ByteEvaluation *list = evaluate(qr, target, info);
+    // free(list);
+
+
     return qr;
 }
 
@@ -418,7 +422,7 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
  * @brief Apply best mask.
  * @retval Pattern ID of the best mask
  */
-static uint8_t apply_best_mask(QR *qr, Target *target) {
+static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info) {
     uint8_t best_mask = 0;
     int best_penalty = 0xffff;
 
@@ -441,10 +445,14 @@ static uint8_t apply_best_mask(QR *qr, Target *target) {
 
         printf("Mask ID %d total penalty and number of penalties: %d, %d\n", pattern_id, penalty, penalty_count);
 
+        //debug
+        ByteEvaluation *list = evaluate(qr, target, info);
+        free(list);
+
         apply_mask(qr, pattern_id); //undo the mask for the next round
     }
 
-    //apply_mask(qr, 0);
+    apply_mask(qr, 0);
     return 0;
 }
 
@@ -542,8 +550,14 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     }
 
     //debug
-    // --- Diagnostic Printout Using the Matrix ---
-    printf("\n=== EVALUATION REPORT RESULTS ===\n");
+    // --- Diagnostic Printout Using the array ---
+    //printf("\n=== EVALUATION REPORT RESULTS ===\n");
+    int flip_distribution[9] = {0};
+    int total_flips = 0;
+    int data_bytes_damaged = 0;
+    int ec_bytes_damaged = 0;
+    int damage_by_group[5] = {0}; //hard coded 5 groups for 7H
+
     for (int i = 0; i < total_bytes; i++) {
         int b = list[i].block_index;
         char *type = list[i].is_data ? "Data" : "EC  ";
@@ -552,8 +566,59 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         int f = list[i].flip_count;
         int s = list[i].total_score;
         
-        printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
+        //printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, de, m, f, s);
+
+        if (f >= 0 && f <= 8) {
+            flip_distribution[f]++;
+        }
+        total_flips += f;
+        if (f > 0) {
+            if (list[i].is_data) {
+                data_bytes_damaged++;
+            } else {
+                ec_bytes_damaged++;
+            }
+
+            damage_by_group[b]++;
+        }
     }
+
+    // Print the Master Visual Report
+    printf("\n==================================================\n");
+    printf("         EVALUATION REPORT RESULTS                \n");
+    printf("==================================================\n");
+    printf(" Flips Required | Number of Bytes | Graphical Density \n");
+    printf("--------------------------------------------------\n");
+    
+    for (int n = 0; n <= 8; n++) {
+        printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
+        
+        // Render a simple dynamic text-based bar chart for quick scanning
+        int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
+        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
+        for (int b = 0; b < bar_length && b < 30; b++) {
+            printf("█");
+        }
+        printf("\n");
+    }
+    
+    printf("--------------------------------------------------\n");
+    printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
+    printf("TOTAL DATA BYTES DAMAGED: %d\n", data_bytes_damaged);
+    printf("TOTAL EC BYTES DAMAGED:   %d\n", ec_bytes_damaged);
+
+    for (int n = 0; n < 5; n++) {
+        printf("    Group %d     |      %3d        | ", n, damage_by_group[n]);
+        
+        int bar_length = damage_by_group[n] / 2; // Scale as needed for your console width
+        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
+        for (int b = 0; b < bar_length && b < 30; b++) {
+            printf("█");
+        }
+        printf("\n");
+    }
+
+    printf("==================================================\n\n");    
 
     return list;
 }
