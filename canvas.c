@@ -35,7 +35,8 @@ static void fill_version(QR *qr, Bitstream *stream);
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
 static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info);
 
-static void optimize(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list);
+static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list);
+static void demolish(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list);
 
 /*====================================================
 * PUBLIC FUNCTIONS
@@ -95,7 +96,10 @@ QR* generate_qr(const int version, const char *text, Target *target) {
 
 
     ByteEvaluation *list = evaluate(qr, target, info);
-    optimize(qr, target, info, list);
+    optimize(qr, target, info, blocks, list);
+    apply_mask(qr, best_mask_id);
+
+    demolish(qr, target, info, list);
     list = evaluate(qr, target, info);
     free(list);
 
@@ -295,7 +299,12 @@ static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info
 
 
 /**
- * @brief Prepare metadata
+ * @brief Rebuilds internal QR mapping and initially place all pixels based on RS_Block data
+ * @param qr        QR object
+ * @param target    Target object
+ * @param info      Segmentation
+ * @param blocks    Blocks
+ * @retval None
  */
 static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
     BitOrigin *interleave_map = interleave_blocks(info, blocks);
@@ -480,7 +489,33 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     return list;
 }
 
-static void optimize(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list) {
+
+/**
+ * @brief Optimize the QR canvas by fixing data bytes.
+ */
+static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list) {
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
+
+    //consider adding dynamically determine a threshold score for which bytes to prioritize to prevent over-adjustment on non-related pixels?
+    
+    for (int i = 0; i < total_bytes; i++) {
+        ByteEvaluation eval = list[i];
+
+        if (eval.is_data && !eval.is_message && eval.total_score) {
+            blocks[eval.block_index].data[eval.byte_index] ^= eval.mask;
+        }
+    }
+
+    process_blocks(info, blocks);
+    process_metadata(qr, target, info, blocks);
+}
+
+
+/**
+ * @brief Optimize the QR canvas by demolishing and overwriting bytes.
+ */
+static void demolish(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
 
