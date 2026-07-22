@@ -5,9 +5,9 @@
 #include "canvas.h"
 
 int main(int argc, char *argv[]) {
-    if (argc < 3) {
-        printf("Usage: %s <version_number> \"<text_to_encode>\"\n", argv[0]);
-        printf("Example: %s 2 \"hello world\"\n", argv[0]);
+    if (argc < 4) {
+        printf("Usage: %s <version_number> <ec_level> \"<text_to_encode>\"\n", argv[0]);
+        printf("Example: %s 2 H \"hello world\"\n", argv[0]);
         return 1;
     }
 
@@ -17,17 +17,28 @@ int main(int argc, char *argv[]) {
         printf("Error: Invalid version '%s'. QR versions must be between 1 and 40.\n", argv[1]);
         return 1;
     }
+    
+    //ec level
+    char ec_level = argv[2][0]; 
+    if (ec_level != 'L' && ec_level != 'M' && ec_level != 'Q' && ec_level != 'H') {
+        printf("Error: Invalid EC level '%s'. Choose from L, M, Q, or H.\n", argv[2]);
+        return 1;
+    }
 
     //input text
-    const char *text = argv[2];
+    const char *text = argv[3];
 
-    printf("Generating QR Code (Version %d) for text: \"%s\"\n\n", version, text);
-    
+    //confirm inputs to the console
+    printf("Generating QR Code:\n");
+    printf("  - Version:    %d\n", version);
+    printf("  - EC Level:   %c\n", ec_level);
+    printf("  - Data Payload: \"%s\"\n\n", text);
+
     //image processing
     Target *target = build_target(version, "logo.png");
 
     //encode into bitstream
-    QR *qr = generate_qr(version, text, target);
+    QR *qr = generate_qr(version, ec_level, text, target);
 
     print_canvas(qr, target);
 

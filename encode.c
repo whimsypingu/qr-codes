@@ -13,7 +13,8 @@
 //https://www.thonky.com/qr-code-tutorial/error-correction-table
 static const RS_Block_Info RS_BLOCK_TABLE[] = {
     { 4, 'H', 16, 4, 9, 0, 0 },
-    { 7, 'H', 26, 4, 13, 1, 14 }
+    { 7, 'L', 20, 2, 78, 0, 0},
+    { 7, 'H', 26, 4, 13, 1, 14 },
 };
 
 static uint8_t GF_EXP[256];
@@ -194,13 +195,22 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
 
 /**
  * @brief Produces a Bitstream of 15 bits for the format data.
- * @param ec_level      2 bits representing the error correction
+ * @param ec_level      Char for the error correction level, converted internally to 2 bits
  * @param mask_pattern  3 bits representing the mask pattern
  * @retval Stream of 15 bits
  */
-Bitstream encode_format(uint8_t ec_level, uint8_t mask_pattern) {
+Bitstream encode_format(char ec_level, uint8_t mask_pattern) {
+    //convert ec level to bits
+    uint8_t ec_bits = 0;
+    switch (ec_level) {
+        case 'L': ec_bits = 0x01; break; //0b01
+        case 'M': ec_bits = 0x00; break; //0b00
+        case 'Q': ec_bits = 0x03; break; //0b11
+        case 'H': ec_bits = 0x02; break; //0b10
+    }
+
     //2 bits for ec level and 3 for mask number
-    uint32_t data = (ec_level << 3) | (mask_pattern & 0x07);
+    uint32_t data = (ec_bits << 3) | (mask_pattern & 0x07);
 
     //https://www.thonky.com/qr-code-tutorial/format-version-information
     uint32_t raw_format = bch(data, 0x537, 5, 10); //generator polynomial is 0101 0011 0111

@@ -45,10 +45,11 @@ static void demolish(QR *qr, Target *target, const RS_Block_Info *info, const By
 /**
  * @brief Generates a QR.
  * @param version   Version number
+ * @param ec_level  Error correction level
  * @param text      Pointer to text to encode
  * @retval Pointer to generated QR
  */
-QR* generate_qr(const int version, const char *text, Target *target) {
+QR* generate_qr(const int version, const char ec_level, const char *text, Target *target) {
     QR *qr = malloc(sizeof(QR));
     if (!qr) return NULL;
 
@@ -71,7 +72,7 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     reserve_version_areas(qr);
 
     //initial encoding and processing
-    const RS_Block_Info *info = get_block_info(version, 'H'); //hard coded H
+    const RS_Block_Info *info = get_block_info(version, ec_level);
 
     RS_Block *blocks = make_blocks(info, text);
     process_blocks(info, blocks);
@@ -84,7 +85,7 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     uint8_t best_mask_id = apply_best_mask(qr, target, info);
 
     //format strips
-    Bitstream stream = encode_format(0x02, best_mask_id); //hard coded H (0b10)
+    Bitstream stream = encode_format(ec_level, best_mask_id);
     fill_format(qr, &stream);
 
     //version areas
@@ -99,6 +100,7 @@ QR* generate_qr(const int version, const char *text, Target *target) {
     optimize(qr, target, info, blocks, list);
     apply_mask(qr, best_mask_id);
 
+    list = evaluate(qr, target, info);
     demolish(qr, target, info, list);
     list = evaluate(qr, target, info);
     free(list);
@@ -498,11 +500,11 @@ static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
 
     //consider adding dynamically determine a threshold score for which bytes to prioritize to prevent over-adjustment on non-related pixels?
-    
+
     for (int i = 0; i < total_bytes; i++) {
         ByteEvaluation eval = list[i];
 
-        if (eval.is_data && !eval.is_message && eval.total_score) {
+        if (eval.is_data && !eval.is_message && eval.total_score > 0) {
             blocks[eval.block_index].data[eval.byte_index] ^= eval.mask;
         }
     }

@@ -49,7 +49,7 @@ void process_blocks(const RS_Block_Info *info, RS_Block *blocks);
 BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks);
 
 
-Bitstream encode_format(uint8_t ec_level, uint8_t mask_pattern);
+Bitstream encode_format(char ec_level, uint8_t mask_pattern);
 Bitstream encode_version(uint8_t version);
 
 void clear_stream(Bitstream *stream);
