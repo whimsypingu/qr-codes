@@ -16,6 +16,8 @@
 
 static void resize(Target *target, const char *src);
 static void score(Target *target);
+static void randomize_zero_score(Target *target);
+static void preview(Target *target);
 
 
 /*====================================================
@@ -45,6 +47,11 @@ Target* build_target(const int version, const char *src) {
 
     //scoring
     score(target);
+
+    //randomize unimportant pixels
+    randomize_zero_score(target);
+
+    preview(target);
 
     return target;
 }
@@ -137,7 +144,7 @@ static void resize(Target *target, const char *src) {
 static void score(Target *target) {
 
     //determine kernel width and height: ex: value of 5 = 3x3 kernel
-    int kernel_size = 5; //odd number
+    int kernel_size = 7; //odd number
     int max_delta = kernel_size / 2;
 
     //run a simple edge detection kernel across each pixel
@@ -174,11 +181,34 @@ static void score(Target *target) {
             target->score[pixel_index] = average_diff;
         }
     }
+}
 
-    //preview thresholded image canvas and scores
-    for (int y = 0; y < target->size; y++) {
-        for (int x = 0; x < target->size; x++) {
-            uint8_t pixel = target->canvas[(y * target->size) + x];
+/**
+ * @brief Assign randomized values (0-255) to pixels in the canvas that have a score of 0
+ */
+static void randomize_zero_score(Target *target) {
+    for (int r = 0; r < target->size; r++) {
+        for (int c = 0; c < target->size; c++) {
+            int pixel_index = (r * target->size) + c;
+
+            if (target->score[pixel_index] == 0) {
+                uint8_t random_val = rand() & 0xFF; //assign a random 8 bit value
+                target->canvas[pixel_index] = random_val;
+            }
+        }
+    }
+}
+
+
+/**
+ * @brief Preview Target
+ */
+static void preview(Target *target) {
+    for (int r = 0; r < target->size; r++) {
+    
+        //preview thresholded canvas
+        for (int c = 0; c < target->size; c++) {
+            uint8_t pixel = target->canvas[r * target->size + c];
 
             if (pixel > 0x7f) {
                 printf("██");
@@ -188,8 +218,8 @@ static void score(Target *target) {
         }
 
         //scores
-        for (int x = 0; x < target->size; x++) {
-            uint8_t pixel = target->score[(y * target->size) + x];
+        for (int c = 0; c < target->size; c++) {
+            uint8_t pixel = target->score[r * target->size + c];
 
             if (pixel > 60) {
                 printf("██");
@@ -199,5 +229,4 @@ static void score(Target *target) {
         }
         printf("\n");
     }
-
 }
