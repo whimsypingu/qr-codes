@@ -12,9 +12,17 @@
 
 //https://www.thonky.com/qr-code-tutorial/error-correction-table
 static const RS_Block_Info RS_BLOCK_TABLE[] = {
+    { 1, 'L', 7, 1, 19, 0, 0 },
+    { 2, 'L', 10, 1, 34, 0, 0 },
+    { 3, 'L', 15, 1, 55, 0, 0 },
+    { 4, 'L', 20, 1, 80, 0, 0 },
     { 4, 'H', 16, 4, 9, 0, 0 },
-    { 7, 'L', 20, 2, 78, 0, 0},
+    { 7, 'L', 20, 2, 78, 0, 0 },
     { 7, 'H', 26, 4, 13, 1, 14 },
+    { 9, 'L', 30, 2, 116, 0, 0 },
+    { 9, 'H', 24, 4, 12, 4, 13 },
+    { 12, 'L', 24, 2, 92, 2, 93 },
+    { 12, 'H', 28, 7, 14, 4, 15 }
 };
 
 static uint8_t GF_EXP[256];
@@ -56,8 +64,6 @@ const RS_Block_Info* get_block_info(int version, char ec_level) {
             return &RS_BLOCK_TABLE[i];
         }
     }
-
-    printf("Couldn't find block info for version %d and error correction level %c.\n", version, ec_level);
     return NULL; //incomplete table entries
 }
 
