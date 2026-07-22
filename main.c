@@ -16,7 +16,7 @@ static int check_validity(char *argv[]);
 * MAIN
 *====================================================*/
 int main(int argc, char *argv[]) {
-    if (argc < 4 || strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
+    if (argc < 5 || strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
         print_help(argv);
         return 1;
     }
@@ -28,17 +28,19 @@ int main(int argc, char *argv[]) {
 
     //parse inputs for use
     int version = atoi(argv[1]);
-    char ec_level = argv[2][0]; 
-    const char *text = argv[3];
+    char ec_level = argv[2][0];
+    const char *src = argv[3]; 
+    const char *text = argv[4];
 
     //confirm inputs to the console
     printf("Generating QR Code:\n");
     printf("  - Version:    %d\n", version);
     printf("  - EC Level:   %c\n", ec_level);
+    printf("  - Source file: \"%s\"\n", src);
     printf("  - Data Payload: \"%s\"\n\n", text);
 
     //image processing
-    Target *target = build_target(version, "logo.png");
+    Target *target = build_target(version, src); //"C:/Projects/qrcodes/logo.png");//"logo.png");
 
     //encode into bitstream
     QR *qr = generate_qr(version, ec_level, text, target);
@@ -58,11 +60,11 @@ int main(int argc, char *argv[]) {
 *====================================================*/
 
 static void print_help(char *argv[]) {
-    printf("Usage: %s <version_number> <ec_level> \"<text_to_encode>\"\n", argv[0]);
-    printf("Example: %s 4 H \"hello world\"\n", argv[0]);
+    printf("\n=== QR Code Generation Help ===\n");
+    printf("Usage: %s <version_number> <ec_level> \"<target_file_path>\" \"<text_to_encode>\"\n", argv[0]);
+    printf("Example: %s 4 H \"logo.png\" \"hello world\"\n", argv[0]);
 
     printf("\n=== Supported QR Code Configurations ===\n");
-    printf("Format: Version # - Error Correction Level (Maximum Message Characters)\n");
     char ec_levels[4] = { 'L', 'M', 'Q', 'H' };
     for (int v = 1; v <= 40; v++) {
         for (int l = 0; l < 4; l++) {
@@ -75,7 +77,7 @@ static void print_help(char *argv[]) {
                 //0.5 bytes for byte-encoding formatting, 1 byte for length of string, 0.5 bytes for terminator
                 int max_characters = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) - 2;
 
-                printf("  Version %2d-%c (%d)\n", 
+                printf("  Version %2d-%c (Character limit: %d)\n", 
                     info->version, info->ec_level, max_characters);
             }
         }
@@ -111,7 +113,7 @@ static int check_validity(char *argv[]) {
 
     //character out of bounds recommendation
     int max_characters = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) - 2;
-    const char *text = argv[3];
+    const char *text = argv[4];
 
     int text_len = (int)strlen(text);
     if (text_len > max_characters) {
