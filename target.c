@@ -104,13 +104,31 @@ static void resize(Target *target, const char *src) {
     uint8_t *src_img = stbi_load(src, &width, &height, &n, 1); //load in src image
 
     //resize
+    int margin = 7;
+    int inner_size = target->size - (2 * margin);
+    uint8_t *inner_canvas = malloc(inner_size * inner_size);
+
     stbir_resize_uint8_srgb(
         src_img, width, height, 0, 
-        target->canvas, target->size, target->size, 0, 
+        inner_canvas, inner_size, inner_size, 0, 
         STBIR_1CHANNEL
     );
 
+    //populate final target canvas with padding
+    for (int r = 0; r < target->size; r++) {
+        for (int c = 0; c < target->size; c++) {
+            if (r >= margin && r < (margin + inner_size) && c >= margin && c < (margin + inner_size)) {
+                int inner_r = r - margin;
+                int inner_c = c - margin;
+                target->canvas[r * target->size + c] = inner_canvas[inner_r * inner_size + inner_c];
+            } else {
+                target->canvas[r * target->size + c] = 0xFF;
+            }
+        }
+    }
+
     stbi_image_free(src_img); //free now that we're done with loading the source
+    free(inner_canvas);
 }
 
 /**
@@ -119,7 +137,7 @@ static void resize(Target *target, const char *src) {
 static void score(Target *target) {
 
     //determine kernel width and height: ex: value of 5 = 3x3 kernel
-    int kernel_size = 9; //odd number
+    int kernel_size = 5; //odd number
     int max_delta = kernel_size / 2;
 
     //run a simple edge detection kernel across each pixel
