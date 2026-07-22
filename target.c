@@ -45,6 +45,8 @@ Target* build_target(const int version, const char *src) {
     //scale
     resize(target, src);
 
+    preview(target);
+
     //scoring
     score(target);
 
@@ -79,7 +81,7 @@ void free_target(Target *target) {
 uint8_t get_target(const Target *target, int r, int c) {
     if (r >= 0 && r < target->size && c >= 0 && c < target->size) {
         uint8_t pixel = target->canvas[r * target->size + c];
-        return (pixel > 0x7f ? WHITE : BLACK);
+        return (pixel > 0x7F ? WHITE : BLACK);
     }
     return WHITE;
 }
@@ -109,6 +111,11 @@ uint8_t get_score(const Target *target, int r, int c) {
 static void resize(Target *target, const char *src) {
     int width, height, n;
     uint8_t *src_img = stbi_load(src, &width, &height, &n, 1); //load in src image
+
+    //threshold in place to black and white
+    for (int i = 0; i < width * height; i++) {
+        src_img[i] = (src_img[i] >= 0x7F) ? 0xFF : 0x00;
+    }
 
     //resize
     int margin = 7;
@@ -210,11 +217,12 @@ static void preview(Target *target) {
         for (int c = 0; c < target->size; c++) {
             uint8_t pixel = target->canvas[r * target->size + c];
 
-            if (pixel > 0x7f) {
-                printf("██");
-            } else {
-                printf("  ");
-            }
+            printf("%02x", pixel);
+            // if (pixel > 0x7f) {
+            //     printf("██");
+            // } else {
+            //     printf("  ");
+            // }
         }
 
         //scores
