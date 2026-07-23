@@ -33,8 +33,7 @@ typedef struct {
 QR* generate_qr(const int version, const char ec_level, const char *text, Target *target);
 void free_qr(QR *qr);
 
-//helper functions
 void print_canvas(const QR *qr, Target *target);
-void print_reserved(const QR *qr);
+void export_png(const QR *qr);
 
 #endif

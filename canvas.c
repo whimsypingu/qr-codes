@@ -9,6 +9,8 @@
 #include "target.h"
 #include "canvas.h"
 
+#include "stb_image_write.h"
+
 #define QUIET_ZONE_PADDING 4
 
 
@@ -207,18 +209,53 @@ void print_canvas(const QR *qr, Target *target) {
 }
 
 /**
- * @brief Print reserved matrix.
- * @param qr    Pointer to QR
- * @retval None
+ * @brief Output to a PNG file.
  */
-void print_reserved(const QR *qr) {
-    for (int r = 0; r < qr->size; r++) {
-        for (int c = 0; c < qr->size; c++) {
-            printf(!qr->reserved[translate(qr, r, c)] ? "██" : "  ");
-        }
-        printf("\n");
+void export_png(const QR *qr) {
+    int output_target_size = 300;
+
+    int pixel_size = output_target_size / (qr->size + (4 * 2)); //for consistency named pixel_size and not module_size
+
+    //for visibility limit to a minimum of 4 pixels per qr module
+    if (pixel_size < 4) {
+        pixel_size = 4;
     }
+
+    int final_size = qr->size * pixel_size;
+    int padding_size = 4 * pixel_size;
+
+    uint8_t *image_buffer = malloc(final_size * final_size);
+
+    for (int r = 0; r < final_size; r++) {
+        for (int c = 0; c < final_size; c++) {
+            int image_index = r * final_size + c;
+
+            if (r < padding_size || r >= final_size - padding_size || c < padding_size || c >= final_size - padding_size) {
+                image_buffer[image_index] = 0xFF; //white padding
+            } else {
+                int canvas_r = (r - padding_size) / pixel_size; //map back to the canvas and get the original pixel's color
+                int canvas_c = (c - padding_size) / pixel_size;
+
+                if (qr->canvas[translate(qr, canvas_r, canvas_c)] == BLACK) {
+                    image_buffer[image_index] = 0x00;
+                } else {
+                    image_buffer[image_index] = 0xFF;
+                }
+            }
+        }
+    }
+
+    stbi_write_png("output_file.png", final_size, final_size, 1, image_buffer, final_size);
+
+    free(image_buffer);
 }
+    
+
+
+
+
+    
+
 
 
 /*====================================================

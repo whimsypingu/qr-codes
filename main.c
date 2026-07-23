@@ -46,6 +46,7 @@ int main(int argc, char *argv[]) {
     QR *qr = generate_qr(version, ec_level, text, target);
 
     print_canvas(qr, target);
+    export_png(qr);
 
     //memory management
     free_target(target);

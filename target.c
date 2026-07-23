@@ -151,7 +151,7 @@ static void resize(Target *target, const char *src) {
 static void score(Target *target) {
 
     //determine kernel width and height: ex: value of 5 = 3x3 kernel
-    int kernel_size = target->version > 7 ? 9 : 7; //odd number
+    int kernel_size = 5; //target->version > 7 ? 9 : 7; //odd number
     int max_delta = kernel_size / 2;
 
     //run a simple edge detection kernel across each pixel
