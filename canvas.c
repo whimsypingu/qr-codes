@@ -221,8 +221,8 @@ void export_png(const QR *qr) {
         pixel_size = 4;
     }
 
-    int final_size = qr->size * pixel_size;
-    int padding_size = 4 * pixel_size;
+    int padding_size = 4 * pixel_size; //the size of padding on one side
+    int final_size = (qr->size * pixel_size) + (2 * padding_size);
 
     uint8_t *image_buffer = malloc(final_size * final_size);
 
