@@ -34,6 +34,6 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
 void free_qr(QR *qr);
 
 void print_canvas(const QR *qr, Target *target);
-void export_png(const QR *qr);
+void export_png(const QR *qr, const char *output_filename, int output_target_size);
 
 #endif

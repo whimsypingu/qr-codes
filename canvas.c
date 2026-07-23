@@ -211,9 +211,7 @@ void print_canvas(const QR *qr, Target *target) {
 /**
  * @brief Output to a PNG file.
  */
-void export_png(const QR *qr) {
-    int output_target_size = 300;
-
+void export_png(const QR *qr, const char *output_filename, int output_target_size) {
     int pixel_size = output_target_size / (qr->size + (4 * 2)); //for consistency named pixel_size and not module_size
 
     //for visibility limit to a minimum of 4 pixels per qr module
@@ -245,7 +243,7 @@ void export_png(const QR *qr) {
         }
     }
 
-    stbi_write_png("output_file.png", final_size, final_size, 1, image_buffer, final_size);
+    stbi_write_png(output_filename, final_size, final_size, 1, image_buffer, final_size);
 
     free(image_buffer);
 }
