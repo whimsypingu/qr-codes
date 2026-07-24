@@ -11,7 +11,6 @@
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
 static void print_help(char *argv[]);
-// static int check_validity(char *argv[]);
 
 static int parse_args(int argc, char *argv[], 
     int *version, 
@@ -27,23 +26,6 @@ static int parse_args(int argc, char *argv[],
 * MAIN
 *====================================================*/
 int main(int argc, char *argv[]) {
-    // if (argc < 6 || strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
-    //     print_help(argv);
-    //     return 1;
-    // }
-
-    // int valid_status = check_validity(argv);
-    // if (valid_status == 1) {
-    //     return 1;
-    // }
-
-    //parse inputs for use
-    // int version = atoi(argv[1]);
-    // char ec_level = argv[2][0];
-    // const char *src = argv[3]; 
-    // const char *text = argv[4];
-    // const char *out_file = argv[5];
-
     int version = 0;
     char ec_level = '\0';
     char *art_file = NULL;
@@ -92,34 +74,30 @@ int main(int argc, char *argv[]) {
 
 static void print_help(char *argv[]) {
     printf("\n=== QR Code Generation Help ===\n");
-    printf("Usage: %s <version> <ec_level> \"<target_file_path>\" \"<text_to_encode>\" \"<output_file_path>\" [dimension]\n", argv[0]);
-    printf("Example: %s 4 H \"logo.png\" \"hello world\" \"output.png\" 300\n\n", argv[0]);
+    printf("Usage:      %s [options]\n", argv[0]);
+    printf("Example:    %s -v 4 -l H -a \"logo.png\" -m \"hello world\" -o \"output.png\" -k 3 -d 500\n\n", argv[0]);
 
     printf("=== Required Parameters ===\n");
-    printf("  <version>                     QR version number. Must be between 1 and 40 (inclusive).\n\n");
-
-    printf("  <ec_level>                    Error Correction level. L recommended for target image generation.\n");
-    printf("                                - L : Low\n");
-    printf("                                - M : Medium\n");
-    printf("                                - Q : Quality\n");
-    printf("                                - H : High\n\n");
-
-    printf("  \"<target_file_path>\"        Path to an image asset (.png, .jpg) to read as the target art. Recommended to have a black design on white background.\n\n");
-
-    printf("  \"<text_to_encode>\"          The character data string payload to embed into the QR code.\n");
-    printf("                                - Exits if the selected version and ec_level can't accommodate the size of the text.\n\n");
-
-    printf("  \"<output_file_path>\"        Output file path. Must end with a '.png' extension.\n\n");
+    printf("  -v, --version <num>               QR version number. Must be between 1 and 40 (inclusive).\n");
+    printf("  -l, --ec_level <char>             Error Correction level. L recommended for target image generation.\n");
+    printf("                                    - L : Low\n");
+    printf("                                    - M : Medium\n");
+    printf("                                    - Q : Quality\n");
+    printf("                                    - H : High\n");
+    printf("  -a, --art <path>                  Path to an image asset (.png, .jpg) to read as the target art.\n");
+    printf("                                    - Recommended to have a black design on white background.\n");
+    printf("  -m, --message <string>            The character data string payload to embed into the QR code.\n");
+    printf("                                    - Exits if the selected version and ec_level can't accommodate the size of the text.\n");
+    printf("  -o, --output <path>               Output file path. Must end with a '.png' extension.\n\n");
 
     printf("=== Optional Parameters ===\n");
-    printf("  [kernel_size]                 Kernel size when calculating importance scores of target art pixels.\n");
-    printf("                                - Must be a positive odd integer. 5 or 7 is recommended.\n");
-    printf("                                - Defaults to %d.\n\n", DEFAULT_KERNEL_SIZE);
-
-    printf("  [dimension]                   Output canvas footprint boundary limit in pixels.\n");
-    printf("                                - Includes quiet zone padding.\n");
-    printf("                                - If higher versions require larger footprints, dimensions automatically expand.\n");
-    printf("                                - Minimum %d and defaults to %d.\n\n", MINIMUM_OUTPUT_SIZE, DEFAULT_OUTPUT_SIZE);
+    printf("  -k, --kernel <num>                Kernel size when calculating importance scores of target art pixels.\n");
+    printf("                                    - Must be a positive odd integer. 3, 5, or 7 is recommended.\n");
+    printf("                                    - Defaults to %d.\n", DEFAULT_KERNEL_SIZE);
+    printf("  -d, --dimension <num>             Output canvas footprint boundary limit in pixels.\n");
+    printf("                                    - Includes quiet zone padding.\n");
+    printf("                                    - If higher versions require larger footprints, dimensions automatically expand.\n");
+    printf("                                    - Minimum %d and defaults to %d.\n\n", MINIMUM_OUTPUT_SIZE, DEFAULT_OUTPUT_SIZE);
 
     printf("=== Supported QR Code Configurations ===\n");
     char ec_levels[4] = { 'L', 'M', 'Q', 'H' };
@@ -237,71 +215,3 @@ static int parse_args(int argc, char *argv[],
 
     return 0;
 }
-
-
-// /**
-//  * @brief Analyze given version and EC level and abort if malformed.
-//  */
-// static int check_validity(char *argv[]) {
-//     //invalid version
-//     int version = atoi(argv[1]);
-//     if (version < 1 || version > 40) {
-//         printf("Error: Invalid version '%s'. QR versions must be between 1 and 40.\n", argv[1]);
-//         return 1;
-//     }
-
-//     //invalid ec level
-//     char ec_level = argv[2][0]; 
-//     if (ec_level != 'L' && ec_level != 'M' && ec_level != 'Q' && ec_level != 'H') {
-//         printf("Error: Invalid EC level '%s'. Choose from L, M, Q, or H.\n", argv[2]);
-//         return 1;
-//     }
-    
-//     //valid configuration implemented check
-//     const RS_Block_Info *info = get_block_info(version, ec_level);
-
-//     if (info == NULL) {
-//         printf("Error: Version %d-%c not yet implemented.\n", version, ec_level);
-//         printf("See --help for available configurations.\n");
-//         return 1;
-//     }
-
-//     //character out of bounds recommendation
-//     int max_characters = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) - 2;
-//     const char *text = argv[4];
-
-//     int text_len = (int)strlen(text);
-//     if (text_len > max_characters) {
-//         printf("Error: \"%s\" is %d characters, but Version %d-%c only supports %d character payloads.\n", text, text_len, version, ec_level, max_characters);
-//         printf("See --help for available configurations.\n");
-//         return 1;
-//     }
-
-//     //output filename
-//     const char *out_file = argv[5];
-//     int out_file_len = (int)strlen(out_file);
-//     if (out_file_len < 5 || strcmp(out_file + out_file_len - 4, ".png") != 0) {
-//         printf("Error: Invalid output filename '%s'. File must end in '.png' extension.\n", out_file);
-//         printf("See --help for supported file types.\n");
-//         return 1;
-//     }
-
-//     return 0;
-// }
-
-// /**
-//  * @brief Check optional fields.
-//  */
-// static void parse_optional(int argc, char *argv[], int *kernel_size, int *out_dim) {
-//     if (argc >= 7) {
-//         int parsed_dim = atoi(argv[6]);
-//         if (parsed_dim <= MINIMUM_OUTPUT_SIZE) {
-//             printf("Warning: Invalid output target dimension '%s'. Defaulting to 300px.\n", argv[5]);
-//             *out_dim = DEFAULT_OUTPUT_SIZE;
-//         } else {
-//             *out_dim = parsed_dim;
-//         } 
-//     } else {
-//         *out_dim = DEFAULT_OUTPUT_SIZE;
-//     }
-// }
