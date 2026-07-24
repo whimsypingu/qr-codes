@@ -17,12 +17,6 @@ typedef struct {
 } ByteEvaluation;
 
 typedef struct {
-    int total_earned_score;
-    int average_block_score;
-    double average_block_intensity;
-} QREvaluation;
-
-typedef struct {
     int version;
     int size;
     uint8_t *canvas;

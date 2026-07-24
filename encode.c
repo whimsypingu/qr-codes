@@ -122,7 +122,7 @@ RS_Block* make_blocks(const RS_Block_Info *info, const char *text) {
  * @param blocks    Array of blocks
  * @retval None
  */
-void process_blocks(const RS_Block_Info *info, RS_Block *blocks) {
+void compute_parity(const RS_Block_Info *info, RS_Block *blocks) {
     //calculate total capacity target
     int total_required_blocks = (info->g1_blocks + info->g2_blocks);
 
@@ -242,15 +242,6 @@ Bitstream encode_version(uint8_t version) {
     append_bits(&stream, raw_version, 18);
 
     return stream;
-}
-
-/**
- * @brief Clear and reset a Bitstream.
- * @param stream    Bitstream to clear
- * @retval None
- */
-void clear_stream(Bitstream *stream) {
-    memset(stream, 0, sizeof(Bitstream));
 }
 
 /**

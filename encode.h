@@ -45,14 +45,13 @@ typedef struct {
 const RS_Block_Info* get_block_info(int version, char ec_level);
 
 RS_Block* make_blocks(const RS_Block_Info *info, const char *text);
-void process_blocks(const RS_Block_Info *info, RS_Block *blocks);
+void compute_parity(const RS_Block_Info *info, RS_Block *blocks);
 BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks);
 
 
 Bitstream encode_format(char ec_level, uint8_t mask_pattern);
 Bitstream encode_version(uint8_t version);
 
-void clear_stream(Bitstream *stream);
 uint8_t read_bit(const Bitstream *stream, int bit_index);
 void print_bitstream(const Bitstream *stream);
 

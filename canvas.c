@@ -34,7 +34,7 @@ static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info
 static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
 
-static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
+static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
 static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info);
 
 static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list);
@@ -75,36 +75,38 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
 
     //initial encoding and processing
     const RS_Block_Info *info = get_block_info(version, ec_level);
-
     RS_Block *blocks = make_blocks(info, text);
-    process_blocks(info, blocks);
+    compute_parity(info, blocks);
 
     //place pixels on internal canvas
-    process_metadata(qr, target, info, blocks);
+    placement_mapping(qr, target, info, blocks);
 
     //mask
     uint8_t best_mask_id = apply_best_mask(qr, target, info);
+    apply_mask(qr, best_mask_id);
 
     //format strips
     Bitstream stream = encode_format(ec_level, best_mask_id);
     fill_format(qr, &stream);
 
     //version areas
-    if (version >= 7) {
-        clear_stream(&stream);
-        stream = encode_version(version);
-        fill_version(qr, &stream);
-    }
+    stream = encode_version(version);
+    fill_version(qr, &stream);
 
+    //bit flips to data bytes
+    ByteEvaluation *optimize_list = evaluate(qr, target, info);
+    optimize(qr, target, info, blocks, optimize_list);
+    free(optimize_list);
 
-    ByteEvaluation *list = evaluate(qr, target, info);
-    optimize(qr, target, info, blocks, list);
+    //re-calculate parity and overwrite canvas
+    compute_parity(info, blocks);
+    placement_mapping(qr, target, info, blocks);
     apply_mask(qr, best_mask_id);
 
-    list = evaluate(qr, target, info);
-    demolish(qr, target, info, list);
-    list = evaluate(qr, target, info);
-    free(list);
+    //re-evaluate output and perform limited canvas byte demolition
+    ByteEvaluation *demolish_list = evaluate(qr, target, info);
+    demolish(qr, target, info, demolish_list);
+    free(demolish_list);
 
     return qr;
 }
@@ -343,7 +345,7 @@ static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info
  * @param blocks    Blocks
  * @retval None
  */
-static void process_metadata(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
+static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
     BitOrigin *interleave_map = interleave_blocks(info, blocks);
 
     //track
@@ -530,7 +532,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
 
 
 /**
- * @brief Optimize the QR canvas by fixing data bytes.
+ * @brief Optimize the QR canvas by fixing data bytes of the blocks in-place. Requires re-calculating parity bytes within blocks afterwards.
  */
 static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
@@ -545,9 +547,6 @@ static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block
             blocks[eval.block_index].data[eval.byte_index] ^= eval.mask;
         }
     }
-
-    process_blocks(info, blocks);
-    process_metadata(qr, target, info, blocks);
 }
 
 
@@ -788,6 +787,8 @@ static void fill_format(QR *qr, Bitstream *stream) {
  * @brief Fill in the version areas.
  */
 static void fill_version(QR *qr, Bitstream *stream) {
+    if (qr->version < 7) return;
+
     int bit_index = 0;
     for (int c = 0; c < 6; c++) {
         for (int r = 0; r < 3; r++) {
