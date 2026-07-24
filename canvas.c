@@ -29,7 +29,7 @@ static void reserve_format_strips(QR *qr);
 static void reserve_version_areas(QR *qr);
 
 static void apply_mask(QR *qr, uint8_t pattern_id);
-static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info);
+static uint8_t calculate_best_mask(QR *qr, Target *target, const RS_Block_Info *info);
 
 static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
@@ -82,16 +82,16 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
     placement_mapping(qr, target, info, blocks);
 
     //mask
-    uint8_t best_mask_id = apply_best_mask(qr, target, info);
+    uint8_t best_mask_id = calculate_best_mask(qr, target, info);
     apply_mask(qr, best_mask_id);
 
     //format strips
-    Bitstream stream = encode_format(ec_level, best_mask_id);
-    fill_format(qr, &stream);
+    Bitstream format_stream = encode_format(ec_level, best_mask_id);
+    fill_format(qr, &format_stream);
 
     //version areas
-    stream = encode_version(version);
-    fill_version(qr, &stream);
+    Bitstream version_stream = encode_version(version);
+    fill_version(qr, &version_stream);
 
     //bit flips to data bytes
     ByteEvaluation *optimize_list = evaluate(qr, target, info);
@@ -313,10 +313,10 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
 }
 
 /**
- * @brief Apply best mask.
+ * @brief Calculate ID of best mask.
  * @retval Pattern ID of the best mask
  */
-static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info) {
+static uint8_t calculate_best_mask(QR *qr, Target *target, const RS_Block_Info *info) {
     uint8_t best_mask = 0;
     int best_penalty = 0xffff;
 
@@ -490,38 +490,39 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         }
     }
 
-    // //printout the master visual report
-    // printf("\n==================================================\n");
-    // printf("         EVALUATION REPORT RESULTS                \n");
-    // printf("==================================================\n");
-    // printf(" Flips Required | Number of Bytes | Graphical Density \n");
-    // printf("--------------------------------------------------\n");
-    // for (int n = 0; n <= 8; n++) {
-    //     printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
+    // //debug
+    //printout the master visual report
+    printf("\n==================================================\n");
+    printf("         EVALUATION REPORT RESULTS                \n");
+    printf("==================================================\n");
+    printf(" Flips Required | Number of Bytes | Graphical Density \n");
+    printf("--------------------------------------------------\n");
+    for (int n = 0; n <= 8; n++) {
+        printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
         
-    //     //bar chart
-    //     int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
-    //     if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
-    //     for (int b = 0; b < bar_length && b < 30; b++) {
-    //         printf("█");
-    //     }
-    //     printf("\n");
-    // }
+        //bar chart
+        int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
+        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
+        for (int b = 0; b < bar_length && b < 30; b++) {
+            printf("█");
+        }
+        printf("\n");
+    }
     
-    // printf("--------------------------------------------------\n");
-    // printf(" Group Index   |    Score    | Average Intensity / Bit \n");
-    // printf("--------------------------------------------------\n");
-    // for (int n = 0; n < total_blocks; n++) {
-    //     intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
-    //     printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
-    // }
+    printf("--------------------------------------------------\n");
+    printf(" Group Index   |    Score    | Average Intensity / Bit \n");
+    printf("--------------------------------------------------\n");
+    for (int n = 0; n < total_blocks; n++) {
+        intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
+        printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
+    }
 
-    // printf("--------------------------------------------------\n");
-    // printf("             OVERALL QUALITY METRICS              \n");
-    // printf("--------------------------------------------------\n");
-    // printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
-    // printf("TOTAL PENALTY SCORE: %d\n", total_score);
-    // printf("==================================================\n\n");    
+    printf("--------------------------------------------------\n");
+    printf("             OVERALL QUALITY METRICS              \n");
+    printf("--------------------------------------------------\n");
+    printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
+    printf("TOTAL PENALTY SCORE: %d\n", total_score);
+    printf("==================================================\n\n");    
 
     free(damage_by_group);
     free(score_by_group);

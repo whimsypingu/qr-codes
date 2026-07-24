@@ -16,6 +16,10 @@ typedef struct {
     bool safe_demolish;
 } ByteEvaluation;
 
+// typedef struct {
+//     int 
+// } BlockEvaluation;
+
 typedef struct {
     int version;
     int size;
