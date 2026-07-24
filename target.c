@@ -15,7 +15,7 @@
 *----------------------------------------------------*/
 
 static void resize(Target *target, const char *src);
-static void score(Target *target);
+static void score(Target *target, const int kernel_size);
 static void randomize_zero_score(Target *target);
 static void preview(Target *target);
 
@@ -30,7 +30,7 @@ static void preview(Target *target);
  * @param src       Image filename
  * @retval Target with pre-calculated expected pixel canvas and scores
  */
-Target* build_target(const int version, const char *src) {
+Target* build_target(const int version, const char *src, const int kernel_size) {
     Target *target = malloc(sizeof(Target));
 
     //metadata and internal allocations
@@ -48,7 +48,7 @@ Target* build_target(const int version, const char *src) {
     preview(target);
 
     //scoring
-    score(target);
+    score(target, kernel_size);
 
     //randomize unimportant pixels
     randomize_zero_score(target);
@@ -148,10 +148,8 @@ static void resize(Target *target, const char *src) {
 /**
  * @brief Scores the pixels in the target image canvas based on nearness to edges
  */
-static void score(Target *target) {
-
+static void score(Target *target, const int kernel_size) {
     //determine kernel width and height: ex: value of 5 = 3x3 kernel
-    int kernel_size = 5; //target->version > 7 ? 9 : 7; //odd number
     int max_delta = kernel_size / 2;
 
     //run a simple edge detection kernel across each pixel

@@ -11,7 +11,7 @@ typedef struct {
     uint8_t *score;
 } Target;
 
-Target* build_target(const int version, const char *src);
+Target* build_target(const int version, const char *src, const int kernel_size);
 void free_target(Target *target);
 
 uint8_t get_target(const Target *target, int r, int c);

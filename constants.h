@@ -4,6 +4,8 @@
 #define BLACK 1
 #define WHITE 0
 
+#define DEFAULT_KERNEL_SIZE 5
+
 #define MINIMUM_OUTPUT_SIZE 100
 #define DEFAULT_OUTPUT_SIZE 300
 
