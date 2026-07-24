@@ -62,8 +62,6 @@ int main(int argc, char *argv[]) {
     free_target(target);
     free_qr(qr);
 
-    printf("%d", out_dim);
-
     return 0;
 }
 

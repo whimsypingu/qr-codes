@@ -79,9 +79,8 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
     RS_Block *blocks = make_blocks(info, text);
     process_blocks(info, blocks);
 
-
+    //place pixels on internal canvas
     process_metadata(qr, target, info, blocks);
-
 
     //mask
     uint8_t best_mask_id = apply_best_mask(qr, target, info);
@@ -157,7 +156,7 @@ void print_canvas(const QR *qr, Target *target) {
 
             printf(pixel == WHITE ? "██" : "  ");
 
-            //debug
+            // //debug
             // if ((r == test_r && c == test_c)) {
             //     printf("%02x", score);
             // } else if (qr->map[translate(qr, r, c)].block_index == qr->map[translate(qr, test_r, test_c)].block_index
@@ -169,7 +168,7 @@ void print_canvas(const QR *qr, Target *target) {
             //     printf(pixel == WHITE ? "██" : "  ");
             // }
 
-            //debug
+            // //debug
             // if (pixel != expected_pixel && !is_reserved(qr, r, c)) {
             //     // printf("%02x", score);
             //     // printf("%02x", expected_pixel);
@@ -196,16 +195,16 @@ void print_canvas(const QR *qr, Target *target) {
     }
 
 
-    //debug
-    BitOrigin origin = qr->map[translate(qr, test_r, test_c)];
-    printf("[r:%2d, c:%2d] Val: %d | Block: %d | Type: %s | ByteIdx: %3d | BitOff: %d\n",
-       test_r, test_c, 
-       origin.value, 
-       origin.block_index, 
-       origin.is_data ? (origin.is_message ? "Msg " : "Data") : "EC  ", 
-       origin.byte_index, 
-       origin.bit_offset
-    );
+    // //debug
+    // BitOrigin origin = qr->map[translate(qr, test_r, test_c)];
+    // printf("[r:%2d, c:%2d] Val: %d | Block: %d | Type: %s | ByteIdx: %3d | BitOff: %d\n",
+    //    test_r, test_c, 
+    //    origin.value, 
+    //    origin.block_index, 
+    //    origin.is_data ? (origin.is_message ? "Msg " : "Data") : "EC  ", 
+    //    origin.byte_index, 
+    //    origin.bit_offset
+    // );
 }
 
 /**
@@ -321,16 +320,17 @@ static uint8_t apply_best_mask(QR *qr, Target *target, const RS_Block_Info *info
 
     for (int pattern_id = 0; pattern_id < 8; pattern_id++) {
         apply_mask(qr, pattern_id);
-        printf("Mask ID %d\n", pattern_id);
 
-        //debug
+        // //debug
+        // printf("Mask ID %d\n", pattern_id);
+
         ByteEvaluation *list = evaluate(qr, target, info);
         free(list);
 
         apply_mask(qr, pattern_id); //undo the mask for the next round
     }
 
-    apply_mask(qr, 0);
+    //apply_mask(qr, 0);
     return 0;
 }
 
@@ -419,10 +419,9 @@ static int compare_by_total_score(const void *a, const void *b) {
  * @param qr        QR object
  * @param target    Target object
  * @param info      Block segmentation metadata
- * @param eval      Edits output data in place
  * @retval List of ByteEvaluations for the current QR canvas state
  */
-static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info){//, QREvaluation eval) {
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
 
@@ -473,7 +472,9 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         int score = list[i].total_score;
         double intensity = (flips > 0) ? ((double)score / flips) : 0.0;
         
-        //printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, list[i].byte_index, list[i].mask, flips, score);
+        // //debug
+        // printf("%2d | Block %2d | %s Byte %3d | Mask: 0x%02x | Flips: %3d | Score: %3d\n", i, b, type, list[i].byte_index, list[i].mask, flips, score);
+
         flip_distribution[flips]++; 
         total_flips += flips;
         total_score += score;
@@ -487,42 +488,43 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
         }
     }
 
-    //printout the master visual report
-    printf("\n==================================================\n");
-    printf("         EVALUATION REPORT RESULTS                \n");
-    printf("==================================================\n");
-    printf(" Flips Required | Number of Bytes | Graphical Density \n");
-    printf("--------------------------------------------------\n");
-    for (int n = 0; n <= 8; n++) {
-        printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
+    // //printout the master visual report
+    // printf("\n==================================================\n");
+    // printf("         EVALUATION REPORT RESULTS                \n");
+    // printf("==================================================\n");
+    // printf(" Flips Required | Number of Bytes | Graphical Density \n");
+    // printf("--------------------------------------------------\n");
+    // for (int n = 0; n <= 8; n++) {
+    //     printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
         
-        //bar chart
-        int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
-        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
-        for (int b = 0; b < bar_length && b < 30; b++) {
-            printf("█");
-        }
-        printf("\n");
-    }
+    //     //bar chart
+    //     int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
+    //     if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
+    //     for (int b = 0; b < bar_length && b < 30; b++) {
+    //         printf("█");
+    //     }
+    //     printf("\n");
+    // }
     
-    printf("--------------------------------------------------\n");
-    printf(" Group Index   |    Score    | Average Intensity / Bit \n");
-    printf("--------------------------------------------------\n");
-    for (int n = 0; n < total_blocks; n++) {
-        intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
-        printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
-    }
+    // printf("--------------------------------------------------\n");
+    // printf(" Group Index   |    Score    | Average Intensity / Bit \n");
+    // printf("--------------------------------------------------\n");
+    // for (int n = 0; n < total_blocks; n++) {
+    //     intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
+    //     printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
+    // }
+
+    // printf("--------------------------------------------------\n");
+    // printf("             OVERALL QUALITY METRICS              \n");
+    // printf("--------------------------------------------------\n");
+    // printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
+    // printf("TOTAL PENALTY SCORE: %d\n", total_score);
+    // printf("==================================================\n\n");    
+
     free(damage_by_group);
     free(score_by_group);
     free(intensity_by_group);
-
-    printf("--------------------------------------------------\n");
-    printf("             OVERALL QUALITY METRICS              \n");
-    printf("--------------------------------------------------\n");
-    printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
-    printf("TOTAL PENALTY SCORE: %d\n", total_score);
-    printf("==================================================\n\n");    
-
+    
     return list;
 }
 
@@ -584,7 +586,8 @@ static void demolish(QR *qr, Target *target, const RS_Block_Info *info, const By
 
     free(demolish_authorized);
 
-    printf("[SOLVER DIAGNOSTIC] Optimization sweep complete. Flipped %d bits into alignment.\n", actual_bits_flipped);
+    // //debug
+    // printf("[SOLVER DIAGNOSTIC] Optimization sweep complete. Flipped %d bits into alignment.\n", actual_bits_flipped);
 }
 
 

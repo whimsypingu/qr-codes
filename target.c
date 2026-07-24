@@ -44,8 +44,9 @@ Target* build_target(const int version, const char *src, const int kernel_size) 
 
     //scale
     resize(target, src);
-
-    preview(target);
+    
+    // //debug
+    // preview(target);
 
     //scoring
     score(target, kernel_size);
@@ -53,7 +54,8 @@ Target* build_target(const int version, const char *src, const int kernel_size) 
     //randomize unimportant pixels
     randomize_zero_score(target);
 
-    preview(target);
+    // //debug
+    // preview(target);
 
     return target;
 }
@@ -215,7 +217,10 @@ static void preview(Target *target) {
         for (int c = 0; c < target->size; c++) {
             uint8_t pixel = target->canvas[r * target->size + c];
 
+            //debug
             printf("%02x", pixel);
+
+            // //debug
             // if (pixel > 0x7f) {
             //     printf("██");
             // } else {
