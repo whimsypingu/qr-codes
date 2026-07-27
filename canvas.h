@@ -16,9 +16,13 @@ typedef struct {
     bool safe_demolish;
 } ByteEvaluation;
 
-// typedef struct {
-//     int 
-// } BlockEvaluation;
+typedef struct {
+    double min; //quantiles of byte intensities
+    double q1; //lowest 25% of intensities
+    double q2;
+    double q3;
+    double max;
+} BlockEvaluation;
 
 typedef struct {
     int version;

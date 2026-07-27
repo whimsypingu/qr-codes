@@ -533,6 +533,20 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
 
 
 /**
+ * @brief
+ */
+static BlockEvaluation* evaluate_bytes(const RS_Block_Info *info, const ByteEvaluation *list) {
+    int total_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
+
+    BlockEvaluation *evals = calloc(total_blocks, sizeof(BlockEvaluation));
+
+     
+
+}
+
+
+/**
  * @brief Optimize the QR canvas by fixing data bytes of the blocks in-place. Requires re-calculating parity bytes within blocks afterwards.
  */
 static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list) {
