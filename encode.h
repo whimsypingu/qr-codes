@@ -6,7 +6,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-#define MAX_BYTES 256
+#define MAX_BYTES 3072
 #define MAX_DATA_BYTES_PER_BLOCK 128
 #define MAX_EC_BYTES_PER_BLOCK 32
 

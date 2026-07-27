@@ -26,6 +26,9 @@ static int parse_args(int argc, char *argv[],
 * MAIN
 *====================================================*/
 int main(int argc, char *argv[]) {
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+
     int version = 0;
     char ec_level = '\0';
     char *art_file = NULL;

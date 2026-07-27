@@ -495,39 +495,39 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     }
 
     // //debug
-    //printout the master visual report
-    printf("\n==================================================\n");
-    printf("         EVALUATION REPORT RESULTS                \n");
-    printf("==================================================\n");
-    printf(" Flips Required | Number of Bytes | Graphical Density \n");
-    printf("--------------------------------------------------\n");
-    for (int n = 0; n <= 8; n++) {
-        printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
+    // //printout the master visual report
+    // printf("\n==================================================\n");
+    // printf("         EVALUATION REPORT RESULTS                \n");
+    // printf("==================================================\n");
+    // printf(" Flips Required | Number of Bytes | Graphical Density \n");
+    // printf("--------------------------------------------------\n");
+    // for (int n = 0; n <= 8; n++) {
+    //     printf("    %d Flips     |      %3d        | ", n, flip_distribution[n]);
         
-        //bar chart
-        int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
-        if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
-        for (int b = 0; b < bar_length && b < 30; b++) {
-            printf("█");
-        }
-        printf("\n");
-    }
+    //     //bar chart
+    //     int bar_length = flip_distribution[n] / 2; // Scale as needed for your console width
+    //     if (flip_distribution[n] > 0 && bar_length == 0) bar_length = 1; // Minimum visibility anchor
+    //     for (int b = 0; b < bar_length && b < 30; b++) {
+    //         printf("█");
+    //     }
+    //     printf("\n");
+    // }
     
-    printf("--------------------------------------------------\n");
-    printf(" Group Index   |    Score    | Average Intensity / Bit \n");
-    printf("--------------------------------------------------\n");
-    for (int n = 0; n < total_blocks; n++) {
-        intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
-        printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
-    }
+    // printf("--------------------------------------------------\n");
+    // printf(" Group Index   |    Score    | Average Intensity / Bit \n");
+    // printf("--------------------------------------------------\n");
+    // for (int n = 0; n < total_blocks; n++) {
+    //     intensity_by_group[n] = (double)intensity_by_group[n] / max_group_budget;
+    //     printf("    Group %d    |    %5d    |    %6.1f    |\n", n, score_by_group[n], intensity_by_group[n]);
+    // }
 
-    printf("--------------------------------------------------\n");
-    printf("             OVERALL QUALITY METRICS              \n");
-    printf("--------------------------------------------------\n");
-    printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
-    printf("TOTAL FIXABLE SCORE: %d\n", fixable_score_accumulator);
-    printf("TOTAL PENALTY SCORE: %d\n", total_score);
-    printf("==================================================\n\n");    
+    // printf("--------------------------------------------------\n");
+    // printf("             OVERALL QUALITY METRICS              \n");
+    // printf("--------------------------------------------------\n");
+    // printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
+    // printf("TOTAL FIXABLE SCORE: %d\n", fixable_score_accumulator);
+    // printf("TOTAL PENALTY SCORE: %d\n", total_score);
+    // printf("==================================================\n\n");    
 
     free(damage_by_group);
     free(score_by_group);
