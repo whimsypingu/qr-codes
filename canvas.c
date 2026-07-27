@@ -35,7 +35,7 @@ static void fill_format(QR *qr, Bitstream *stream);
 static void fill_version(QR *qr, Bitstream *stream);
 
 static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks);
-static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info);
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info, int *fixable_score);
 
 static void optimize(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks, const ByteEvaluation *list);
 static void demolish(QR *qr, Target *target, const RS_Block_Info *info, const ByteEvaluation *list);
@@ -94,7 +94,7 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
     fill_version(qr, &version_stream);
 
     //bit flips to data bytes
-    ByteEvaluation *optimize_list = evaluate(qr, target, info);
+    ByteEvaluation *optimize_list = evaluate(qr, target, info, NULL);
     optimize(qr, target, info, blocks, optimize_list);
     free(optimize_list);
 
@@ -104,7 +104,7 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
     apply_mask(qr, best_mask_id);
 
     //re-evaluate output and perform limited canvas byte demolition
-    ByteEvaluation *demolish_list = evaluate(qr, target, info);
+    ByteEvaluation *demolish_list = evaluate(qr, target, info, NULL);
     demolish(qr, target, info, demolish_list);
     free(demolish_list);
 
@@ -318,22 +318,24 @@ static void apply_mask(QR *qr, uint8_t pattern_id) {
  */
 static uint8_t calculate_best_mask(QR *qr, Target *target, const RS_Block_Info *info) {
     uint8_t best_mask = 0;
-    int best_penalty = 0xffff;
+    int best_score = 0;     //higher is better
+    int current_score = 0;  //this iteration's score
 
     for (int pattern_id = 0; pattern_id < 8; pattern_id++) {
         apply_mask(qr, pattern_id);
 
-        // //debug
-        // printf("Mask ID %d\n", pattern_id);
-
-        ByteEvaluation *list = evaluate(qr, target, info);
+        ByteEvaluation *list = evaluate(qr, target, info, &current_score);
         free(list);
+
+        if (current_score > best_score) {
+            best_score = current_score;
+            best_mask = pattern_id;
+        }
 
         apply_mask(qr, pattern_id); //undo the mask for the next round
     }
 
-    //apply_mask(qr, 0);
-    return 0;
+    return best_mask;
 }
 
 
@@ -423,7 +425,7 @@ static int compare_by_total_score(const void *a, const void *b) {
  * @param info      Block segmentation metadata
  * @retval List of ByteEvaluations for the current QR canvas state
  */
-static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info) {
+static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *info, int *fixable_score) {
     int total_blocks = (info->g1_blocks + info->g2_blocks);
     int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
 
@@ -462,6 +464,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     int *damage_by_group = calloc(total_blocks, sizeof(int));           //running total of number of damaged bytes in a group
     int *score_by_group = calloc(total_blocks, sizeof(int));            //running sum of score of tracked damaged bytes in a group
     double *intensity_by_group = calloc(total_blocks, sizeof(double));  //running sum of intensity
+    int fixable_score_accumulator = 0;                                  //running sum of score of fixable damaged bytes
 
     qsort(list, total_bytes, sizeof(ByteEvaluation), compare_by_total_score);
 
@@ -487,6 +490,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
             score_by_group[b] += score;
             intensity_by_group[b] += intensity;
             list[i].safe_demolish = true; //stage this high priority byte for destruction
+            fixable_score_accumulator += score;
         }
     }
 
@@ -521,28 +525,19 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     printf("             OVERALL QUALITY METRICS              \n");
     printf("--------------------------------------------------\n");
     printf("TOTAL BIT FLIPS REQUIRED: %d\n", total_flips);
+    printf("TOTAL FIXABLE SCORE: %d\n", fixable_score_accumulator);
     printf("TOTAL PENALTY SCORE: %d\n", total_score);
     printf("==================================================\n\n");    
 
     free(damage_by_group);
     free(score_by_group);
     free(intensity_by_group);
+
+    if (fixable_score != NULL) {
+        *fixable_score = fixable_score_accumulator;
+    }
     
     return list;
-}
-
-
-/**
- * @brief
- */
-static BlockEvaluation* evaluate_bytes(const RS_Block_Info *info, const ByteEvaluation *list) {
-    int total_blocks = (info->g1_blocks + info->g2_blocks);
-    int total_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_blocks * info->ec_codewords);
-
-    BlockEvaluation *evals = calloc(total_blocks, sizeof(BlockEvaluation));
-
-     
-
 }
 
 
