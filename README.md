@@ -6,7 +6,7 @@ Simple dependency-free program that generates functional QR codes and embeds a t
 
 | Target Image (`target_image.png`) | Generated QR Code (`output_image.png`) |
 | :---: | :---: |
-| <img src="target_image.png" width="250"/> | <img src="output_image.png" width="250"/> |
+| <img src="target_image.png" width="250" style="background-color:white"/> | <img src="output_image.png" width="250"/> |
 
 ```
 ./qr -v 7 -l L -a "target_image.png" -m "https://github.com/whimsypingu/scuttle-it" -o "output_image.png" -k 3
@@ -32,6 +32,7 @@ Simple dependency-free program that generates functional QR codes and embeds a t
 
 ```
 -h, --help          Help
+
 -v, --version       QR version number (1-40)
 -l, --ec_level      Error correction level (L, M, Q, H)
 -a, --art           Path to target image asset
