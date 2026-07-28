@@ -1,5 +1,7 @@
 # QR Code Generator
 
+[![Latest Release](https://img.shields.io/github/v/release/whimsypingu/qr-codes?label=Latest%20Release&color=brightgreen)](https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/releases/latest)
+
 Simple dependency-free program that generates functional QR codes and embeds a target image silhouette into the pixels of the code, while maintaining scanner readability.
 
 | Target Image (`target_image.png`) | Generated QR Code (`output_image.png`) |
