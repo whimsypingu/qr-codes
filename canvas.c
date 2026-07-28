@@ -108,6 +108,8 @@ QR* generate_qr(const int version, const char ec_level, const char *text, Target
     demolish(qr, target, info, demolish_list);
     free(demolish_list);
 
+    free(blocks);
+
     return qr;
 }
 
