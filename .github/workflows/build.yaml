@@ -9,8 +9,28 @@ permissions:
   contents: write
 
 jobs:
+  test-leaks:
+    name: Audit memory leaks (asan)
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Compile STB with asan
+      run: gcc -Os -fsanitize=address -c stb_impl.c -o stb_impl.o
+
+    - name: Link
+      run: gcc -Os -fsanitize=address main.c canvas.c encode.c target.c stb_impl.o -lm -o qr_leak_check
+
+    - name: Leak test
+      run: |
+        echo "Running standard QR generation test..."
+        ./qr_leak_check -v 7 -l L -m "hello world" -a "target.png" -o "out.png"
+
   build-windows:
     name: Build Windows binary
+    needs: test-leaks
     runs-on: windows-latest
 
     steps:
