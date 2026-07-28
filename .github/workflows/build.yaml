@@ -1,0 +1,49 @@
+name: Compile Executables
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build-windows:
+    name: Build Windows binary
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Compile STB
+      run: gcc -Os -c stb_impl.c -o stb_impl.o
+    
+    - name: Compile and link
+      run: gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -o qr.exe
+
+    - name: Upload asset
+      uses: actions/upload-artifact@v4
+      with:
+        name: qr-windows
+        path: qr.exe
+
+  build-linux:
+    name: Build Linux binary
+    needs: build-windows
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Compile STB
+      run: gcc -Os -c stb_impl.c -o stb_impl.o
+
+    - name: Compile and link
+      run: gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -lm -o qr
+
+    - name: Upload asset
+      uses: actions/upload-artifact@v4
+      with:
+        name: qr-linux
+        path: qr
