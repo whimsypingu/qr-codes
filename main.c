@@ -169,7 +169,7 @@ static int parse_args(int argc, char *argv[],
 
     //version check
     if (*version < 1 || *version > 40) {
-        printf("Error: Invalid version '%s'. QR versions must be between 1 and 40.\n", *version);
+        printf("Error: Invalid version '%d'. QR versions must be between 1 and 40.\n", *version);
         return 1;
     }
 
