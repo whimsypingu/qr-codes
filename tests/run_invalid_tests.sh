@@ -1,0 +1,53 @@
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
+    BINARY="./qr.exe"
+else
+    BINARY="./qr"
+fi
+
+#exit status codes
+STATUS_SUCCESS=0
+STATUS_FAILURE=1
+
+#track total failures and successes
+PASSED_COUNT=0
+FAILED_COUNT=0
+
+echo
+echo "======================================================="
+echo "  Running Edge-Case and Invalid Argument Tests"
+echo "======================================================="
+echo
+
+TEST_CASES=(
+    "$STATUS_SUCCESS ||| Explicit help long flag |||        --help"
+    "$STATUS_SUCCESS ||| Explicit help short flag |||       -h"
+    "$STATUS_FAILURE ||| Missing art payload |||            --version 1 --ec_level L --message x --output tests/outputs/fail.png"
+    "$STATUS_FAILURE ||| Missing message payload |||        --version 1 --ec_level L --art target_image.png --output tests/outputs/fail.png"
+)
+
+for CASE in "${TEST_CASES[@]}"; do
+    #parse components using custom ||| delimiter
+    EXPECTED_EXIT=$(echo "$CASE" | awk -F ' \\|\\|\\| ' '{print $1}')
+    TEST_NAME=$(echo "$CASE" | awk -F ' \\|\\|\\| ' '{print $2}')
+    TEST_ARGS=$(echo "$CASE" | awk -F ' \\|\\|\\| ' '{print $3}')
+
+    echo "Testing: $TEST_NAME ..."
+
+    set +e
+    eval "$BINARY $TEST_ARGS" > /dev/null 2>&1
+    EXIT_CODE=$?
+
+    if [ $EXIT_CODE -eq $EXPECTED_EXIT ]; then
+        echo "PASSED (Exited with expected code $EXPECTED_EXIT)"
+        PASSED_COUNT=$((PASSED_COUNT + 1))
+    else
+        echo "CRITICAL FAILURE: Expected exit code $EXPECTED_EXIT, but got $EXIT_CODE instead"
+        FAILED_COUNT=$((FAILED_COUNT + 1))
+    fi
+done
+
+if [ "$FAILED_COUNT" -gt 0 ]; then
+    exit 1
+else
+    exit 0
+fi

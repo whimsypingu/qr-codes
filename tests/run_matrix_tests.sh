@@ -4,6 +4,10 @@ else
     BINARY="./qr"
 fi
 
+#exit status codes
+STATUS_SUCCESS=0
+STATUS_NOT_IMPLEMENTED=2
+
 #arguments
 ECC_LEVELS=("L" "M" "Q" "H")
 FIXED_ART="target_image.png"
@@ -13,10 +17,6 @@ OUTPUT_DIR="tests/outputs"
 echo "Cleaning and preparing output folder: $OUTPUT_DIR"
 rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
-
-#exit status codes
-STATUS_SUCCESS=0
-STATUS_NOT_IMPLEMENTED=2
 
 #track total failures and successes
 PASSED_COUNT=0
