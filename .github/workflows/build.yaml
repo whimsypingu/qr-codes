@@ -28,9 +28,34 @@ jobs:
         echo "Running standard QR generation test..."
         ./qr_leak_check -v 7 -l L -m "hello world" -a "target.png" -o "out.png"
 
+  test-generation:
+    name: Validate generated codes
+    needs: test-leaks
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Compile STB
+      run: gcc -Os -c stb_impl.c -o stb_impl.o
+
+    - name: Compile and link
+      run: gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -lm -o qr
+
+    - name: Execute failure tests
+      run: |
+        chmod +x tests/run_invalid_tests.sh
+        ./tests/run_invalid_tests.sh
+
+    - name: Execute success tests
+      run: |
+        chmod +x tests/run_matrix_tests.sh
+        ./tests/run_matrix_tests.sh
+
   build-windows:
     name: Build Windows binary
-    needs: test-leaks
+    needs: test-generation
     runs-on: windows-latest
 
     steps:
@@ -41,7 +66,7 @@ jobs:
       run: gcc -Os -c stb_impl.c -o stb_impl.o
     
     - name: Compile and link
-      run: gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -o qr
+      run: gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -o qr.exe
 
     - name: Upload asset
       uses: actions/upload-artifact@v4
@@ -51,7 +76,7 @@ jobs:
 
   build-linux:
     name: Build Linux binary
-    needs: build-windows
+    needs: test-generation
     runs-on: ubuntu-latest
 
     steps:

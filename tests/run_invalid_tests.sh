@@ -8,6 +8,13 @@ fi
 STATUS_SUCCESS=0
 STATUS_FAILURE=1
 
+#arguments
+OUTPUT_DIR="tests/outputs"
+
+echo "Cleaning and preparing output folder: $OUTPUT_DIR"
+rm -rf "$OUTPUT_DIR"
+mkdir -p "$OUTPUT_DIR"
+
 #track total failures and successes
 PASSED_COUNT=0
 FAILED_COUNT=0
@@ -19,6 +26,8 @@ echo "======================================================="
 echo
 
 TEST_CASES=(
+    "$STATUS_SUCCESS ||| Valid short flags |||              -v 1 -l L -a target_image.png -m x -o tests/outputs/short_flags.png"
+    "$STATUS_SUCCESS ||| Valid long flags |||              --version 1 --ec_level L --art target_image.png --message x --output tests/outputs/long_flags.png"
     "$STATUS_SUCCESS ||| Explicit help long flag |||        --help"
     "$STATUS_SUCCESS ||| Explicit help short flag |||       -h"
     "$STATUS_SUCCESS ||| Help flag with arguments |||       --version 1 --ec_level X --art target_image.png --message x --output tests/outputs/fail.png --help"    
