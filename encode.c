@@ -13,10 +13,23 @@
 //https://www.thonky.com/qr-code-tutorial/error-correction-table
 static const RS_Block_Info RS_BLOCK_TABLE[] = {
     { 1, 'L', 7, 1, 19, 0, 0 },
+    { 1, 'M', 10, 1, 16, 0, 0 },
+    { 1, 'Q', 13, 1, 13, 0, 0 },
+    { 1, 'H', 17, 1, 9, 0, 0 },
+
     { 2, 'L', 10, 1, 34, 0, 0 },
+    { 2, 'M', 16, 1, 28, 0, 0 },
+    { 2, 'Q', 22, 1, 22, 0, 0 },
+    { 2, 'H', 28, 1, 16, 0, 0 },
+
     { 3, 'L', 15, 1, 55, 0, 0 },
+    { 3, 'M', 26, 1, 44, 0, 0 },
+    { 3, 'Q', 18, 2, 17, 0, 0 },
+    { 3, 'H', 22, 2, 13, 0, 0 },
+
     { 4, 'L', 20, 1, 80, 0, 0 },
     { 4, 'H', 16, 4, 9, 0, 0 },
+
     { 7, 'L', 20, 2, 78, 0, 0 },
     { 7, 'H', 26, 4, 13, 1, 14 },
     { 9, 'L', 30, 2, 116, 0, 0 },
@@ -147,7 +160,7 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
     int total_required_blocks = (info->g1_blocks + info->g2_blocks);
     int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_required_blocks * info->ec_codewords);
 
-    BitOrigin *map = malloc(total_required_bytes * 8 * sizeof(BitOrigin));
+    BitOrigin *map = calloc(total_required_bytes * 8, sizeof(BitOrigin));
     int map_index = 0;
 
     //round robin style bytes from the data blocks
@@ -193,6 +206,15 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
             }
         }
     }
+
+    // //debug
+    // if (b > 0) {
+    //     printf("BitOrigin -> block_index: %d, is_data: %s, byte_index: %d, bit_offset: %d\n", 
+    //             b, 
+    //             origin.is_data ? "TRUE" : "FALSE", 
+    //             origin.byte_index,
+    //             origin.bit_offset);
+    // }
 
     return map; //free this outside
 }
