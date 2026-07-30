@@ -21,8 +21,13 @@ echo
 TEST_CASES=(
     "$STATUS_SUCCESS ||| Explicit help long flag |||        --help"
     "$STATUS_SUCCESS ||| Explicit help short flag |||       -h"
-    "$STATUS_FAILURE ||| Missing art payload |||            --version 1 --ec_level L --message x --output tests/outputs/fail.png"
+    "$STATUS_SUCCESS ||| Help flag with arguments |||       --version 1 --ec_level X --art target_image.png --message x --output tests/outputs/fail.png --help"    
+    "$STATUS_FAILURE ||| Missing art file |||               --version 1 --ec_level L --message x --output tests/outputs/fail.png"
     "$STATUS_FAILURE ||| Missing message payload |||        --version 1 --ec_level L --art target_image.png --output tests/outputs/fail.png"
+    "$STATUS_FAILURE ||| Missing output file |||            --version 1 --ec_level L --art target_image.png --message x"
+    "$STATUS_FAILURE ||| Invalid version < 1 |||            --version 0 --ec_level L --art target_image.png --message x --output tests/outputs/fail.png"
+    "$STATUS_FAILURE ||| Invalid version > 40 |||           --version 41 --ec_level L --art target_image.png --message x --output tests/outputs/fail.png"
+    "$STATUS_FAILURE ||| Invalid EC level |||               --version 1 --ec_level X --art target_image.png --message x --output tests/outputs/fail.png"
 )
 
 for CASE in "${TEST_CASES[@]}"; do
@@ -31,12 +36,16 @@ for CASE in "${TEST_CASES[@]}"; do
     TEST_NAME=$(echo "$CASE" | awk -F ' \\|\\|\\| ' '{print $2}')
     TEST_ARGS=$(echo "$CASE" | awk -F ' \\|\\|\\| ' '{print $3}')
 
-    echo "Testing: $TEST_NAME ..."
+    #format print the test case
+    printf "Testing: %-32s ... " "$TEST_NAME"
 
+    #run the command
     set +e
     eval "$BINARY $TEST_ARGS" > /dev/null 2>&1
     EXIT_CODE=$?
+    set -e
 
+    #evaluate exit code
     if [ $EXIT_CODE -eq $EXPECTED_EXIT ]; then
         echo "PASSED (Exited with expected code $EXPECTED_EXIT)"
         PASSED_COUNT=$((PASSED_COUNT + 1))
@@ -45,6 +54,13 @@ for CASE in "${TEST_CASES[@]}"; do
         FAILED_COUNT=$((FAILED_COUNT + 1))
     fi
 done
+
+echo
+echo "============================================================"
+echo "TEST SUITE SUMMARY"
+echo "  Passed: $PASSED_COUNT"
+echo "  Failed: $FAILED_COUNT"
+echo "============================================================"
 
 if [ "$FAILED_COUNT" -gt 0 ]; then
     exit 1
