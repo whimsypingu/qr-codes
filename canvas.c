@@ -154,11 +154,13 @@ void print_canvas(const QR *qr, Target *target) {
         //canvas
         for (int c = 0; c < qr->size; c++) {
             uint8_t pixel = qr->canvas[translate(qr, r, c)];
+            // bool res = qr->reserved[translate(qr, r, c)];
 
             uint8_t expected_pixel = get_target(target, r, c);
             uint8_t score = get_score(target, r, c);
 
             printf(pixel == WHITE ? "██" : "  ");
+            // printf(!res ? "XY" : "  ");
 
             // //debug
             // if ((r == test_r && c == test_c)) {
@@ -350,6 +352,9 @@ static uint8_t calculate_best_mask(QR *qr, Target *target, const RS_Block_Info *
  * @retval None
  */
 static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info, RS_Block *blocks) {
+    int total_required_blocks = (info->g1_blocks + info->g2_blocks);
+    int total_required_bytes = (info->g1_blocks * info->g1_data_bytes) + (info->g2_blocks * info->g2_data_bytes) + (total_required_blocks * info->ec_codewords);
+
     BitOrigin *interleave_map = interleave_blocks(info, blocks);
 
     //track
@@ -377,8 +382,16 @@ static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info,
                     //we've landed at the next available pixel spot at this point
                     // BitOrigin origin = interleave_map[map_index++];
 
-                    qr->canvas[translate(qr, r, c)] = interleave_map[map_index].value;
-                    qr->map[translate(qr, r, c)] = interleave_map[map_index];
+                    BitOrigin origin = interleave_map[map_index];
+
+                    //handle leftover padding bits (~7 for versions 2-6, etc)
+                    if (map_index >= total_required_bytes * 8) {
+                        qr->canvas[translate(qr, r, c)] = rand() % 2; //randomly evaluates to 0 (white) or 1 (black)
+                        qr->reserved[translate(qr, r, c)] = true; //do not read this later (including masking).
+                    } else {
+                        qr->canvas[translate(qr, r, c)] = origin.value;
+                        qr->map[translate(qr, r, c)] = origin; //assign a reversible mapping to this pixel
+                    }
 
                     map_index++;
                 }
@@ -394,7 +407,7 @@ static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info,
 /**
  * @brief Translate a given block index, data or ec, and byte index with corresponding Block segmentation information, produce a unique integer
  */
-static inline int translate_byte_id(int block_index, bool is_data, int byte_index, const RS_Block_Info *info) {
+static int translate_byte_id(int block_index, bool is_data, int byte_index, const RS_Block_Info *info) {
     if (!is_data) {
         return (block_index * info->ec_codewords) + byte_index; //ec bytes
     }
@@ -473,6 +486,7 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     //loop
     for (int i = 0; i < total_bytes; i++) {
         int b = list[i].block_index;
+        
         char *type = list[i].is_data ? "Data" : "EC  ";
 
         int flips = list[i].flip_count;

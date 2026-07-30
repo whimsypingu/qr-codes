@@ -7,12 +7,25 @@
 #include "target.h"
 #include "canvas.h"
 
+#define EXIT_SUCCESS 0
+#define EXIT_FAILURE 1
+#define EXIT_NOT_IMPLEMENTED 2
+
+typedef enum {
+    PARSE_SUCCESS,
+    PARSE_HELP_REQUESTED,
+    PARSE_ERR_MISSING_FLAG,
+    PARSE_ERR_UNKNOWN_ARG,
+    PARSE_ERR_BAD_VALUE,
+    PARSE_ERR_NOT_IMPLEMENTED
+} ParseStatus;
+
 /*----------------------------------------------------
 * PRIVATE FUNCTION PROTOTYPES
 *----------------------------------------------------*/
 static void print_help(char *argv[]);
 
-static int parse_args(int argc, char *argv[], 
+static ParseStatus parse_args(int argc, char *argv[], 
     int *version, 
     char *ec_level, 
     char **art_file, 
@@ -37,11 +50,20 @@ int main(int argc, char *argv[]) {
     int kernel_size = DEFAULT_KERNEL_SIZE;
     int out_dim = DEFAULT_OUTPUT_SIZE;
 
-    int parse_status = parse_args(argc, argv, &version, &ec_level, &art_file, &message, &out_file, &kernel_size, &out_dim);
+    //handle all invalida arguments here, assume it works the checks
+    ParseStatus p = parse_args(argc, argv, &version, &ec_level, &art_file, &message, &out_file, &kernel_size, &out_dim);
    
-    if (parse_status != 0) {
+    if (p == PARSE_HELP_REQUESTED) {
         print_help(argv);
-        return 1;
+        return EXIT_SUCCESS;
+    }
+    
+    if (p == PARSE_ERR_NOT_IMPLEMENTED) {
+        return EXIT_NOT_IMPLEMENTED;
+    }
+
+    if (p != PARSE_SUCCESS) {
+        return EXIT_FAILURE;
     }
 
     //confirm inputs to the console
@@ -65,7 +87,7 @@ int main(int argc, char *argv[]) {
     free_target(target);
     free_qr(qr);
 
-    return 0;
+    return EXIT_SUCCESS;
 }
 
 
@@ -123,7 +145,7 @@ static void print_help(char *argv[]) {
 /**
  * @brief 
  */
-static int parse_args(int argc, char *argv[], 
+static ParseStatus parse_args(int argc, char *argv[], 
     int *version, 
     char *ec_level, 
     char **art_file, 
@@ -134,7 +156,7 @@ static int parse_args(int argc, char *argv[],
 ) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-            return 2;
+            return PARSE_HELP_REQUESTED;
         }
 
         if (i + 1 < argc) {
@@ -157,33 +179,33 @@ static int parse_args(int argc, char *argv[],
             }
         } else {
             printf("Error: Option '%s' is missing a value.\n", argv[i]);
-            return 1;
+            return PARSE_ERR_UNKNOWN_ARG;
         }
     }
 
     // We do this out here so the user can pass flags in absolutely ANY order.
     if (*version == 0 || *ec_level == '\0' || *art_file == NULL || *message == NULL || *out_file == NULL) {
         printf("Error: Missing required configuration flags.\n");
-        return 1;
+        return PARSE_ERR_MISSING_FLAG;
     }
 
     //version check
     if (*version < 1 || *version > 40) {
         printf("Error: Invalid version '%d'. QR versions must be between 1 and 40.\n", *version);
-        return 1;
+        return PARSE_ERR_BAD_VALUE;
     }
 
     //ec check
     if (*ec_level != 'L' && *ec_level != 'M' && *ec_level != 'Q' && *ec_level != 'H') {
         printf("Error: Invalid EC level '%c'. Choose from L, M, Q, or H.\n", *ec_level);
-        return 1;
+        return PARSE_ERR_BAD_VALUE;
     }
 
     //valid configuration implemented check
     const RS_Block_Info *info = get_block_info(*version, *ec_level);
     if (info == NULL) {
         printf("Error: Version %d-%c not yet implemented.\n", *version, *ec_level);
-        return 1;
+        return PARSE_ERR_NOT_IMPLEMENTED;
     }
 
     //message character out of bounds recommendation
@@ -191,7 +213,7 @@ static int parse_args(int argc, char *argv[],
     int msg_len = (int)strlen(*message);
     if (msg_len > max_characters) {
         printf("Error: \"%s\" is %d characters, but Version %d-%c only supports %d character payloads.\n", *message, msg_len, *version, *ec_level, max_characters);
-        return 1;
+        return PARSE_ERR_BAD_VALUE;
     }
 
     //output filename
@@ -199,9 +221,10 @@ static int parse_args(int argc, char *argv[],
     if (out_len < 5 || strcmp(*out_file + out_len - 4, ".png") != 0) {
         printf("Error: Invalid output filename '%s'. File must end in '.png' extension and be at least one character.\n", *out_file);
         printf("See --help for supported file types.\n");
-        return 1;
+        return PARSE_ERR_BAD_VALUE;
     }
 
+    //defaults:
     //kernel size
     if (*kernel_size < 3 || *kernel_size % 2 != 1) {
         printf("Warning: Invalid kernel size %d. Defaulting to %d.\n", *kernel_size, DEFAULT_KERNEL_SIZE);
@@ -214,5 +237,5 @@ static int parse_args(int argc, char *argv[],
         *out_dim = DEFAULT_OUTPUT_SIZE;
     }
 
-    return 0;
+    return PARSE_SUCCESS;
 }

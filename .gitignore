@@ -6,3 +6,5 @@ qr.exe
 Makefile
 test_logo.jpg
 .vscode
+
+tests/outputs/
