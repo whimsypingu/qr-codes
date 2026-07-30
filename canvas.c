@@ -382,27 +382,17 @@ static void placement_mapping(QR *qr, Target *target, const RS_Block_Info *info,
                     //we've landed at the next available pixel spot at this point
                     // BitOrigin origin = interleave_map[map_index++];
 
-                    //debug
                     BitOrigin origin = interleave_map[map_index];
-                    if (origin.block_index >= total_required_blocks) {
-                        printf("Struct Metadata -> row: %d, column: %d, map_index: %d, block_index: %d, is_data: %s, byte_index: %d, bit_offset: %d\n", 
-                                r,
-                                c,
-                                map_index,
-                                origin.block_index, 
-                                origin.is_data ? "TRUE" : "FALSE", 
-                                origin.byte_index,
-                                origin.bit_offset);
-                    }
+
+                    //handle leftover padding bits (~7 for versions 2-6, etc)
                     if (map_index >= total_required_bytes * 8) {
-                        qr->canvas[translate(qr, r, c)] = BLACK;
-                        qr->reserved[translate(qr, r, c)] = true;
+                        qr->canvas[translate(qr, r, c)] = rand() % 2; //randomly evaluates to 0 (white) or 1 (black)
+                        qr->reserved[translate(qr, r, c)] = true; //do not read this later (including masking).
                     } else {
-
-                    qr->canvas[translate(qr, r, c)] = interleave_map[map_index].value;
-                    qr->map[translate(qr, r, c)] = interleave_map[map_index];
-
+                        qr->canvas[translate(qr, r, c)] = origin.value;
+                        qr->map[translate(qr, r, c)] = origin; //assign a reversible mapping to this pixel
                     }
+
                     map_index++;
                 }
             }
@@ -464,28 +454,6 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
             BitOrigin origin = qr->map[translate(qr, r, c)];
             int byte_id = translate_byte_id(origin.block_index, origin.is_data, origin.byte_index, info);
 
-            // //debug
-            // printf("BitOrigin -> row: %d, column: %d, block_index: %d, is_data: %s, byte_index: %d, bit_offset: %d\n", 
-            //         r,
-            //         c,
-            //         origin.block_index, 
-            //         origin.is_data ? "TRUE" : "FALSE", 
-            //         origin.byte_index,
-            //         origin.bit_offset);
-
-            // SAFETY GUARDRAIL 1
-            if (byte_id < 0 || byte_id >= total_bytes) {
-                printf("❌ CRITICAL: byte_id (%d) out of bounds of list (total_bytes: %d) at row %d, col %d!\n", byte_id, total_bytes, r, c);
-                printf("🕵️‍♂️ Struct Metadata -> block_index: %d, is_data: %s, byte_index: %d, bit_offset: %d\n", 
-                        origin.block_index, 
-                        origin.is_data ? "TRUE" : "FALSE", 
-                        origin.byte_index,
-                        origin.bit_offset);
-
-                print_canvas(qr, target);
-                exit(1);
-            }
-            
             ByteEvaluation *entry = &list[byte_id];
 
             entry->block_index = origin.block_index; //overwrite some stuff but it's all the same for the same byte anyway
@@ -519,12 +487,6 @@ static ByteEvaluation* evaluate(QR *qr, Target *target, const RS_Block_Info *inf
     for (int i = 0; i < total_bytes; i++) {
         int b = list[i].block_index;
         
-        // SAFETY GUARDRAIL 2
-        if (b < 0 || b >= total_blocks) {
-            printf("❌ CRITICAL: block index b (%d) out of bounds of damage_by_group (total_blocks: %d) at list index %d!\n", b, total_blocks, i);
-            exit(1);
-        }
-
         char *type = list[i].is_data ? "Data" : "EC  ";
 
         int flips = list[i].flip_count;

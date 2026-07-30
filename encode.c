@@ -207,15 +207,6 @@ BitOrigin* interleave_blocks(const RS_Block_Info *info, RS_Block *blocks) {
         }
     }
 
-    // //debug
-    // if (b > 0) {
-    //     printf("BitOrigin -> block_index: %d, is_data: %s, byte_index: %d, bit_offset: %d\n", 
-    //             b, 
-    //             origin.is_data ? "TRUE" : "FALSE", 
-    //             origin.byte_index,
-    //             origin.bit_offset);
-    // }
-
     return map; //free this outside
 }
 
