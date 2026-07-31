@@ -97,7 +97,7 @@ jobs:
 
   create-release:
     name: Publish release
-    needs: build-linux
+    needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
 
     steps:
