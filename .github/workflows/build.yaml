@@ -53,8 +53,8 @@ jobs:
         chmod +x tests/run_matrix_tests.sh
         ./tests/run_matrix_tests.sh
 
-  build-windows:
-    name: Build Windows binary
+  build-windows-x86_64:
+    name: Build Windows x86_64 binary
     needs: test-generation
     runs-on: windows-latest
 
@@ -71,11 +71,35 @@ jobs:
     - name: Upload asset
       uses: actions/upload-artifact@v4
       with:
-        name: qr-windows
+        name: qr-windows-x86_64
         path: qr.exe
 
-  build-linux:
-    name: Build Linux binary
+  build-macos-universal:
+    name: Build macOS universal architecture binary
+    needs: test-generation
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Compile STB
+      run: gcc -Os -arch x86_64 -arch arm64 -c stb_impl.c -o stb_impl.o
+
+    - name: Compile and link
+      run: gcc -Os -arch x86_64 -arch arm64 main.c canvas.c encode.c target.c stb_impl.o -o qr
+
+    - name: Strip symbols
+      run: strip qr
+
+    - name: Upload asset
+      uses: actions/upload-artifact@v4
+      with:
+        name: qr-macos-universal
+        path: qr
+
+  build-linux-x86_64:
+    name: Build Linux x86_64 binary
     needs: test-generation
     runs-on: ubuntu-latest
 
@@ -92,12 +116,38 @@ jobs:
     - name: Upload asset
       uses: actions/upload-artifact@v4
       with:
-        name: qr-linux
+        name: qr-linux-x86_64
+        path: qr
+
+  build-linux-arm64:
+    name: Build Linux arm64 binary
+    needs: test-generation
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source code
+      uses: actions/checkout@v4
+
+    - name: Install arm64 cross-compiler
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-aarch64-linux-gnu
+
+    - name: Compile STB
+      run: aarch64-linux-gnu-gcc -Os -c stb_impl.c -o stb_impl.o
+
+    - name: Compile and link
+      run: aarch64-linux-gnu-gcc -Os -s main.c canvas.c encode.c target.c stb_impl.o -lm -o qr
+
+    - name: Upload asset
+      uses: actions/upload-artifact@v4
+      with:
+        name: qr-linux-arm64
         path: qr
 
   create-release:
     name: Publish release
-    needs: [build-windows, build-linux]
+    needs: [build-windows-x86_64, build-macos-universal, build-linux-x86_64, build-linux-arm64]
     runs-on: ubuntu-latest
 
     steps:
@@ -109,13 +159,16 @@ jobs:
     - name: Consolidate binaries
       run: |
         mkdir release_files
-        cp ./artifacts/qr-windows/qr.exe ./release_files/qr-windows.exe
-        cp ./artifacts/qr-linux/qr ./release_files/qr-linux
+        cp ./artifacts/qr-windows-x86_64/qr.exe ./release_files/qr-windows-x86_64.exe
+        cp ./artifacts/qr-macos-universal/qr ./release_files/qr-macos-universal
+        cp ./artifacts/qr-linux-x86_64/qr ./release_files/qr-linux-x86_64
+        cp ./artifacts/qr-linux-arm64/qr ./release_files/qr-linux-arm64
         ls -l ./release_files
 
     - name: Create release and attach assets
       uses: softprops/action-gh-release@v2
       with:
         files: release_files/*
+        generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
